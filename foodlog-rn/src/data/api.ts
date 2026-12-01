@@ -69,8 +69,8 @@ export const api = {
 
   getState: (token: string) => req<{ state: FoodlogState | null }>('/api/sync', { token }),
 
-  putState: (token: string, state: FoodlogState) =>
-    req<{ ok: boolean }>('/api/sync', { method: 'POST', token, body: { state } }),
+  putState: (token: string, state: Partial<FoodlogState>) =>
+    req<{ ok: boolean }>('/api/sync', { method: 'POST', token, body: { state, ackOnly: true } }),
 
   scan: (token: string, image: string) =>
     req<{ items: ScanItem[]; summary: string; scans_left?: number }>('/api/scan', { method: 'POST', token, body: { image } }),

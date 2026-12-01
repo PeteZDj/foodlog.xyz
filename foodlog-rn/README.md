@@ -54,3 +54,7 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Verify Android Google sign-in routing
+
+Run `npm run test:google-routing` before building. After signing the release APK, run `./scripts/check-apk-routes.ps1 PATH_TO_APK` from PowerShell with ANDROID_HOME set. The sign-in page belongs to the browser. Only the foodlog://auth callback should return to the app during Google sign-in.

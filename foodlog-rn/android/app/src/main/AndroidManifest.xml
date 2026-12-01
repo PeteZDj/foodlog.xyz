@@ -42,8 +42,22 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="https" android:host="foodlog.xyz" android:pathPrefix="/"/>
-        <data android:scheme="https" android:host="www.foodlog.xyz" android:pathPrefix="/"/>
+        <!-- Browser-only pages (including mobile-signin.html) must stay in the browser. -->
+        <data android:scheme="https"/>
+        <data android:host="foodlog.xyz"/>
+        <data android:host="www.foodlog.xyz"/>
+        <data android:path="/"/>
+        <data android:path="/add"/>
+        <data android:path="/custom-food"/>
+        <data android:path="/goals"/>
+        <data android:path="/weight"/>
+        <data android:path="/login"/>
+        <data android:path="/onboarding"/>
+        <data android:path="/account"/>
+        <data android:path="/foods"/>
+        <data android:path="/history"/>
+        <data android:pathPrefix="/day/"/>
+        <data android:pathPrefix="/food/"/>
       </intent-filter>
     </activity>
   </application>

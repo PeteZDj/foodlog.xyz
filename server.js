@@ -355,8 +355,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.6.0',
-    versionCode: 7,
+    versionName: '1.6.1',
+    versionCode: 8,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -367,6 +367,7 @@ app.get('/api/mobile/version', (_req, res) => {
     targetSdkVersion: 36,
     compileSdkVersion: 36,
     releaseNotes: [
+      'Fix Google sign-in opening an unmatched route on Android.',
       'Google Play Billing v7+ & Google Pay support for AI Photo Scan Passes (Day, Month & 3-Month passes).',
       'In-App Account & Data Deletion compliance flow in Account settings and on foodlog.xyz/delete-account.',
       'Google Play In-App Updates & In-App Review integration (removed sideload installer permission).',
@@ -511,13 +512,21 @@ app.post('/api/oauth/token', wrap(async (req, res) => {
   });
 }));
 
+app.use('/api/sync', (_req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
+app.get('/api/sync/revision', wrap(async(req,res)=>{
+  const user=await getSessionUser(req);
+  if(!user)return res.status(401).json({error:'unauthorized'});
+  const {rows}=await q('SELECT updated_at::text AS revision FROM foodlog_state WHERE user_id=$1',[user.id]);
+  res.json({revision:rows[0]?.revision || null});
+}));
+
 // GET /api/sync — load user's foodlog state
 app.get('/api/sync', wrap(async (req, res) => {
   const user = await getSessionUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
 
-  const { rows } = await q('SELECT state FROM foodlog_state WHERE user_id = $1', [user.id]);
-  res.json({ state: rows[0]?.state || null });
+  const { rows } = await q('SELECT state,updated_at::text AS revision FROM foodlog_state WHERE user_id = $1', [user.id]);
+  res.json({ state: rows[0]?.state || null, revision:rows[0]?.revision || null });
 }));
 
 // POST /api/sync — save user's foodlog state (merged with existing so phone/web don't clobber)
@@ -528,16 +537,25 @@ app.post('/api/sync', wrap(async (req, res) => {
   const { state } = req.body || {};
   if (!state) return res.status(400).json({ error: 'state required' });
 
-  const existing = (await q('SELECT state FROM foodlog_state WHERE user_id = $1', [user.id])).rows[0]?.state || null;
-  const merged = mergeFoodlogState(existing, state);
-
-  await q(
-    `INSERT INTO foodlog_state (user_id, state, updated_at)
-     VALUES ($1, $2::jsonb, NOW())
-     ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()`,
-    [user.id, JSON.stringify(merged)]
-  );
-  res.json({ ok: true, state: merged });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Lock an existing account row even for a journal's first write.
+    await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user.id]);
+    const { rows } = await client.query('SELECT state FROM foodlog_state WHERE user_id=$1', [user.id]);
+    const merged = mergeFoodlogState(rows[0]?.state, state);
+    await client.query(
+      'INSERT INTO foodlog_state(user_id,state,updated_at) VALUES($1,$2::jsonb,clock_timestamp()) ON CONFLICT(user_id) DO UPDATE SET state=EXCLUDED.state,updated_at=EXCLUDED.updated_at',
+      [user.id,JSON.stringify(merged)]
+    );
+    await client.query('COMMIT');
+    res.json(req.body.ackOnly === true ? {ok:true} : {ok:true,state:merged});
+  } catch(error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }));
 
 // POST /api/scan — identify food from a photo using Gemini vision (Africa-aware)

@@ -27,7 +27,8 @@ import { mergeFoodlogState } from '@/data/merge';
 import { recordPositiveMilestoneAndMaybeReview } from '@/lib/googlePlay';
 import { todayKey, uid } from '@/util';
 
-const STATE_KEY = 'foodlog_state_v2';
+import {loadJournal,saveJournal,removeJournal} from '@/data/journal-cache';
+import {journalParts} from '@/data/journal-parts';
 const AUTH_KEY = 'foodlog_auth_v1';
 
 export interface User {
@@ -79,6 +80,7 @@ interface Ctx {
   token: string | null;
   onboarded: boolean;
   syncing: boolean;
+  syncStatus: string;
 
   register: (name: string, email: string, password: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
@@ -121,144 +123,117 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
   const [syncing, setSyncing] = useState(false);
 
   const stateRef = useRef(state);
-  const authRef = useRef(auth);
-  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => { stateRef.current = state; }, [state]);
-  useEffect(() => { authRef.current = auth; }, [auth]);
-
-  // ── boot: load cached auth + state, then validate & pull from the server ──
-  useEffect(() => {
-    (async () => {
-      try {
-        const [rawState, rawAuth] = await Promise.all([
-          AsyncStorage.getItem(STATE_KEY),
-          AsyncStorage.getItem(AUTH_KEY),
-        ]);
-        if (rawState) setState(hydrate(JSON.parse(rawState)));
-        const savedAuth: Auth | null = rawAuth ? JSON.parse(rawAuth) : null;
-        if (savedAuth?.token) {
-          setAuth(savedAuth);
-          setReady(true);
-          // Validate + pull server state in the background.
-          try {
-            const me = await api.me(savedAuth.token);
-            if (!me.user) {
-              await clearAuth();
-            } else {
-              // Keep Google avatar & scan_credits fresh from /me
-              const patched = {
-                ...savedAuth,
-                user: { ...savedAuth.user, ...me.user, avatar: me.user.avatar || savedAuth.user.avatar },
-              };
-              setAuth(patched);
-              AsyncStorage.setItem(AUTH_KEY, JSON.stringify(patched)).catch(() => {});
-
-              const remote = await api.getState(savedAuth.token);
-              if (remote.state) {
-                const local = stateRef.current;
-                const hydrated = hydrate(mergeFoodlogState(local, remote.state));
-                setState(hydrated);
-                AsyncStorage.setItem(STATE_KEY, JSON.stringify(hydrated)).catch(() => {});
-                // Push merged state back so the website picks up phone-only items.
-                api.putState(savedAuth.token, hydrated).catch(() => {});
-              }
-            }
-          } catch {
-            /* offline — keep cached state */
-          }
-          return;
-        }
-      } catch {
-        /* fall through to empty */
-      }
-      setReady(true);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const clearAuth = useCallback(async () => {
-    setAuth(null);
-    setState(emptyState());
-    await AsyncStorage.multiRemove([AUTH_KEY, STATE_KEY]).catch(() => {});
-  }, []);
-
-  // ── persistence: cache locally + debounce a push to the server ──
-  const scheduleServerPush = useCallback(() => {
-    const tok = authRef.current?.token;
-    if (!tok) return;
-    if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(() => {
-      setSyncing(true);
-      api
-        .putState(tok, stateRef.current)
-        .then((res: any) => {
-          if (res?.state) {
-            const hydrated = hydrate(res.state);
-            stateRef.current = hydrated;
-            setState(hydrated);
-            AsyncStorage.setItem(STATE_KEY, JSON.stringify(hydrated)).catch(() => {});
-          }
-        })
-        .catch(() => {})
-        .finally(() => setSyncing(false));
-    }, 1200);
-  }, []);
-
-  // Re-pull when the app returns to the foreground so website logs appear on phone.
-  useEffect(() => {
-    const onChange = (next: AppStateStatus) => {
-      if (next !== 'active') return;
-      const tok = authRef.current?.token;
-      if (!tok) return;
-      api.getState(tok).then((remote) => {
-        if (!remote.state) return;
-        const hydrated = hydrate(mergeFoodlogState(stateRef.current, remote.state));
-        stateRef.current = hydrated;
-        setState(hydrated);
-        AsyncStorage.setItem(STATE_KEY, JSON.stringify(hydrated)).catch(() => {});
-      }).catch(() => {});
-    };
-    const sub = AppState.addEventListener('change', onChange);
-    return () => sub.remove();
-  }, []);
-
-  const persist = useCallback((next: FoodlogState) => {
-    stateRef.current = next;
-    setState(next);
-    AsyncStorage.setItem(STATE_KEY, JSON.stringify(next)).catch(() => {});
-    scheduleServerPush();
-  }, [scheduleServerPush]);
-
-  const applyAuth = useCallback(async (result: { token: string; user: ApiUser }) => {
-    const user: User = {
-      id: result.user.id,
-      name: result.user.name,
-      email: result.user.email,
-      avatar: result.user.avatar,
-      scan_credits: result.user.scan_credits,
-    };
-    const nextAuth: Auth = { token: result.token, user };
-    setAuth(nextAuth);
-    authRef.current = nextAuth;
-    await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(nextAuth)).catch(() => {});
-
-    // Pull any existing account state and merge with anything already cached.
-    let next: FoodlogState;
+  const authRef = useRef<Auth | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const uploading = useRef<string | null>(null);
+  const changes = useRef(0);
+  const dirty=useRef(false);
+  const [syncStatus,setSyncStatus] = useState('Waiting for account');
+  const owner = (session: Auth | null) => session?.user.id || session?.user.email || 'guest';
+  const cache = (next: FoodlogState, session: Auth | null) =>
+    saveJournal(owner(session), JSON.stringify(next)).catch(() => {
+      if(authRef.current === session) setSyncStatus('Could not save this journal on the device');
+    });
+  const showState = (next: FoodlogState) => {stateRef.current=next;setState(next);};
+  const cancelTimer = () => { if(timer.current) clearTimeout(timer.current); timer.current=null; };
+  const push = useCallback(async function flush() {
+    const session=authRef.current;
+    if (!session || uploading.current===session.token) return;
+    const snapshot=stateRef.current, revision=changes.current;
+    uploading.current=session.token;
+    setSyncing(true);
     try {
-      const remote = await api.getState(result.token);
-      next = remote.state ? hydrate(mergeFoodlogState(stateRef.current, remote.state)) : emptyState();
+      for(const patch of journalParts(snapshot)) {
+        if(authRef.current?.token!==session.token) return;
+        await api.putState(session.token,patch);
+      }
+      if(authRef.current?.token===session.token){
+        if(changes.current===revision){dirty.current=false;setSyncStatus('Synced to your account');}
+        else {cancelTimer();timer.current=setTimeout(flush,200);}
+      }
     } catch {
-      next = emptyState();
+      if(authRef.current?.token===session.token){
+        setSyncStatus('Upload pending · retrying');
+        cancelTimer();timer.current=setTimeout(flush,30000);
+      }
+    } finally {
+      if(uploading.current===session.token){uploading.current=null;setSyncing(false);}
     }
-    if (!next.profile.displayName) next.profile.displayName = user.name;
-    if (!next.profile.email) next.profile.email = user.email;
-    if (user.avatar && !next.profile.photo) next.profile.photo = user.avatar;
-    stateRef.current = next;
-    setState(next);
-    await AsyncStorage.setItem(STATE_KEY, JSON.stringify(next)).catch(() => {});
-    setReady(true);
-  }, []);
+  },[]);
+  const scheduleServerPush = useCallback(()=>{
+    if(!authRef.current)return;
+    changes.current++;dirty.current=true;
+    setSyncStatus('Upload pending');
+    cancelTimer();timer.current=setTimeout(push,800);
+  },[push]);
+  const refresh = useCallback(async (session: Auth, upload:boolean)=>{
+    const start=changes.current;
+    let retryUpload=upload;
+    try{
+      const {state:remote}=await api.getState(session.token);
+      if(authRef.current?.token!==session.token)return;
+      if(remote){
+        const latest=stateRef.current;
+        const merged=hydrate(start===changes.current && !dirty.current ? mergeFoodlogState(latest,remote) : mergeFoodlogState(remote,latest));
+        showState(merged);void cache(merged,session);
+      }else if(Object.keys(stateRef.current.entries).length){retryUpload=true;}
+    }catch{ /* Local meals can still be pushed if a read failed. */ }
+    if(retryUpload && authRef.current?.token===session.token)scheduleServerPush();
+  },[scheduleServerPush]);
+  const clearAuth = useCallback(async () => {
+    cancelTimer();dirty.current=false;changes.current++;authRef.current=null;setAuth(null);setSyncing(false);setSyncStatus('Waiting for account');
+    showState(emptyState());await AsyncStorage.removeItem(AUTH_KEY);
+  },[]);
+  useEffect(()=>{
+    let live=true;
+    (async()=>{
+      try{
+        const raw=await AsyncStorage.getItem(AUTH_KEY);
+        const session:Auth|null=raw?JSON.parse(raw):null;
+        const legacyOwner=await AsyncStorage.getItem('foodlog_legacy_owner');
+        if(session && !legacyOwner)await AsyncStorage.setItem('foodlog_legacy_owner',owner(session));
+        const stored=await loadJournal(owner(session),!!session && (!legacyOwner || legacyOwner===owner(session))).catch(()=>null);
+        if(!live)return;
+        if(stored)showState(hydrate(JSON.parse(stored)));
+        authRef.current=session;setAuth(session);setReady(true);
+        if(session){
+          await refresh(session,!!stored);
+          if(authRef.current?.token!==session.token)return;
+          const me=await api.me(session.token);
+          if(authRef.current?.token!==session.token)return;
+          if(!me.user){await clearAuth();return;}
+          const updated={...session,user:{...session.user,...me.user}};
+          authRef.current=updated;setAuth(updated);await AsyncStorage.setItem(AUTH_KEY,JSON.stringify(updated));
+          if(!stored && !changes.current)setSyncStatus('Account connected');
+        }
+      }catch{}finally{if(live)setReady(true);}
+    })();
+    const sub=AppState.addEventListener('change',(next:AppStateStatus)=>{
+      const session=authRef.current;if(!session)return;
+      if(next==='active')void refresh(session,dirty.current);
+      else if(dirty.current)void push();
+    });
+    return ()=>{live=false;sub.remove();cancelTimer();};
+  },[clearAuth,push,refresh]);
+  const persist=useCallback((next:FoodlogState)=>{
+    showState(next);void cache(next,authRef.current);scheduleServerPush();
+  },[scheduleServerPush]);
+  const applyAuth=useCallback(async(result:{token:string;user:ApiUser})=>{
+    const session:Auth={token:result.token,user:result.user};
+    const same=!!authRef.current && owner(authRef.current)===owner(session);
+    const previous=same?stateRef.current:null;
+    authRef.current=session;setAuth(session);cancelTimer();dirty.current=false;changes.current++;
 
+    await AsyncStorage.setItem(AUTH_KEY,JSON.stringify(session));
+    const stored=previous ? null : await loadJournal(owner(session),false);
+    if(authRef.current?.token!==session.token)return;
+    const next=previous || (stored?hydrate(JSON.parse(stored)):emptyState());
+    if(!next.profile.displayName)next.profile.displayName=result.user.name;
+    if(!next.profile.email)next.profile.email=result.user.email;
+    if(!next.profile.photo && result.user.avatar)next.profile.photo=result.user.avatar;
+    showState(next);void cache(next,session);setReady(true);
+    await refresh(session,!!previous || !!stored);
+  },[refresh]);
   const register = useCallback(async (name: string, email: string, password: string) => {
     const res = await api.register(name, email, password);
     await applyAuth(res);
@@ -276,16 +251,17 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     const tok = authRef.current?.token;
     if (tok) api.logout(tok).catch(() => {});
-    if (syncTimer.current) clearTimeout(syncTimer.current);
+    cancelTimer();
     clearAuth();
   }, [clearAuth]);
 
   const deleteAccount = useCallback(async () => {
     const tok = authRef.current?.token;
-    if (syncTimer.current) clearTimeout(syncTimer.current);
+    cancelTimer();
     if (tok) {
       await api.deleteAccount(tok, 'DELETE');
     }
+    await removeJournal(owner(authRef.current));
     await clearAuth();
   }, [clearAuth]);
 
@@ -423,6 +399,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
       token: auth?.token || null,
       onboarded: !!state.onboarded,
       syncing,
+      syncStatus,
       register,
       login,
       signInWithSession,
@@ -448,7 +425,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
       addCustomFood,
       recentFoods,
     }),
-    [ready, auth, state, syncing, register, login, signInWithSession, logout, deleteAccount, completeOnboarding, getDay, totalsFor, loggedDayKeys, logFood, addItem, updateItem, removeItem, setWater, setGoals, setProfile, addWeight, addExercise, addCustomFood, recentFoods],
+    [ready, auth, state, syncing, syncStatus, register, login, signInWithSession, logout, deleteAccount, completeOnboarding, getDay, totalsFor, loggedDayKeys, logFood, addItem, updateItem, removeItem, setWater, setGoals, setProfile, addWeight, addExercise, addCustomFood, recentFoods],
   );
 
   return <FoodlogContext.Provider value={value}>{children}</FoodlogContext.Provider>;

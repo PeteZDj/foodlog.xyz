@@ -2,7 +2,7 @@
   "expo": {
     "name": "Foodlog",
     "slug": "foodlog",
-    "version": "1.6.0",
+    "version": "1.6.1",
     "orientation": "portrait",
     "scheme": "foodlog",
     "userInterfaceStyle": "light",
@@ -79,7 +79,7 @@
     },
     "android": {
       "package": "xyz.foodlog.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0D10"
@@ -102,16 +102,30 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            {
-              "scheme": "https",
-              "host": "foodlog.xyz",
-              "pathPrefix": "/"
-            },
-            {
-              "scheme": "https",
-              "host": "www.foodlog.xyz",
-              "pathPrefix": "/"
-            }
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/add"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/custom-food"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/goals"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/weight"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/login"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/onboarding"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/account"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/foods"},
+            {"scheme": "https", "host": "foodlog.xyz", "path": "/history"},
+            {"scheme": "https", "host": "foodlog.xyz", "pathPrefix": "/day/"},
+            {"scheme": "https", "host": "foodlog.xyz", "pathPrefix": "/food/"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/add"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/custom-food"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/goals"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/weight"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/login"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/onboarding"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/account"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/foods"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "path": "/history"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "pathPrefix": "/day/"},
+            {"scheme": "https", "host": "www.foodlog.xyz", "pathPrefix": "/food/"}
           ],
           "category": [
             "BROWSABLE",

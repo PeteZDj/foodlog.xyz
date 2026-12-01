@@ -1,4 +1,4 @@
-// Google Play Store Services & Compliance Layer for Foodlog (xyz.foodlog.app v1.6.0)
+// Google Play Store Services & Compliance Layer for Foodlog (xyz.foodlog.app v1.6.1)
 // Supports:
 //  1. Google Play Billing v7+ (Scan Passes: Day, Month, 3-Month)
 //  2. Google Pay API (One-tap card checkout for Scan Passes)
@@ -13,8 +13,8 @@ import { Alert, Linking, PermissionsAndroid, Platform } from 'react-native';
 import { API_BASE } from '@/data/api';
 
 export const APP_PACKAGE_NAME = 'xyz.foodlog.app';
-export const APP_VERSION_NAME = '1.6.0';
-export const APP_VERSION_CODE = 7;
+export const APP_VERSION_NAME = '1.6.1';
+export const APP_VERSION_CODE = 8;
 
 export const PLAY_STORE_MARKET_URI = `market://details?id=${APP_PACKAGE_NAME}`;
 export const PLAY_STORE_WEB_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE_NAME}`;

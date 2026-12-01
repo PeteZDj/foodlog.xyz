@@ -48,6 +48,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "test:google-routing": "node scripts/test-google-routing.cjs",
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",

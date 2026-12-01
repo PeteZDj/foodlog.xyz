@@ -41,7 +41,7 @@ import { C, font, radius } from '@/theme';
 import { initials, num, round1 } from '@/util';
 import { Txt } from '@/ui';
 
-const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.0';
+const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.1';
 const IOS_URL = 'https://foodlog.xyz/ios';
 const isIOS = Platform.OS === 'ios';
 
@@ -58,6 +58,7 @@ export default function AccountScreen() {
     getDay,
     customFoods,
     syncing,
+    syncStatus,
   } = useFoodlog();
   const avatar = profile.photo || user?.avatar;
 
@@ -375,7 +376,7 @@ export default function AccountScreen() {
             <LinkRow icon="options-outline" label="Adjust goals" onPress={() => router.push('/goals')} />
             <LinkRow icon="add-circle-outline" label="Create custom food" onPress={() => router.push('/custom-food')} />
             <LinkRow icon="logo-apple" label="iPhone App & iOS Install Guide" onPress={() => Linking.openURL(IOS_URL)} />
-            <LinkRow icon="download-outline" label="Get the Android app (v1.6.0)" onPress={() => Linking.openURL(APK_URL)} last />
+            <LinkRow icon="download-outline" label="Get the Android app (v1.6.1)" onPress={() => Linking.openURL(APK_URL)} last />
           </View>
 
           {/* Mobile Store Services & Notifications */}
@@ -427,7 +428,7 @@ export default function AccountScreen() {
             title="Account"
             rows={[
               ['Signed in as', user?.email || '—'],
-              ['Sync', syncing ? 'Saving…' : 'Synced to your account'],
+              ['Sync', syncing ? 'Uploading…' : syncStatus],
               [
                 isIOS ? 'iOS build' : 'Android build',
                 `v${APP_VERSION_NAME} (Build ${APP_VERSION_CODE})`,
