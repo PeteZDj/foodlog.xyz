@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Pricing — Foodlog</title>
+  <meta name="description" content="5 free photo scans, then passes from KSh 20. Pay with hosted checkout. Nothing auto-renews.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=18">
+  <style>
+    .pr-wrap { max-width: 980px; margin: 0 auto; padding: 0 20px 80px; }
+    .pr-head { text-align: center; padding: 56px 0 36px; }
+    .pr-head h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.06; margin: 0 0 14px; text-wrap: balance; }
+    .pr-head p { color: #9aa39f; font-size: 1.05rem; max-width: 36rem; margin: 0 auto; line-height: 1.6; }
+    .pr-methods { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+    .pr-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; border: 1px solid #262b30; background: rgba(255,255,255,.03); color: #d1d5db; font-size: .78rem; font-weight: 600; }
+
+    .pr-note { max-width: 34rem; margin: 0 auto 28px; padding: 14px 16px; border-radius: 12px; text-align: center; font-size: .9rem; }
+    .pr-note.warn { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); color: #fcd34d; }
+    .pr-note.test { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); color: #fcd34d; }
+
+    .pr-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 44px; }
+    .pr-card { position: relative; border: 1px solid #23272b; background: rgba(255,255,255,.02); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; }
+    .pr-card.best { border-color: #a3e635; background: rgba(163,230,53,.05); }
+    .pr-badge { position: absolute; top: -10px; left: 20px; background: #a3e635; color: #0a0a0a; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
+    .pr-card h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .pr-tag { color: #6b7280; font-size: .78rem; margin: 2px 0 16px; }
+    .pr-price { font-size: 2.1rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+    .pr-window { color: #6b7280; font-size: .78rem; margin: 6px 0 16px; }
+    .pr-list { list-style: none; margin: 0 0 20px; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: .9rem; color: #d1d5db; }
+    .pr-list li.dim { color: #6b7280; }
+    .pr-cta { margin-top: auto; display: block; text-align: center; padding: 11px 16px; border-radius: 999px; font-weight: 700; font-size: .9rem; text-decoration: none; transition: background .15s, border-color .15s; cursor: pointer; }
+    .pr-cta.solid { background: #a3e635; color: #0a0a0a; border: none; }
+    .pr-cta.solid:hover { background: #bef264; }
+    .pr-cta.ghost { border: 1px solid #33383d; color: #e5e7eb; background: transparent; }
+    .pr-cta.ghost:hover { border-color: #565c63; }
+
+    .pr-faq { border: 1px solid #23272b; background: rgba(255,255,255,.02); border-radius: 18px; padding: 26px; margin-bottom: 36px; }
+    .pr-faq h2 { margin: 0 0 18px; font-size: 1.15rem; font-weight: 700; }
+    .pr-faq dt { font-weight: 600; margin-top: 16px; }
+    .pr-faq dt:first-of-type { margin-top: 0; }
+    .pr-faq dd { margin: 4px 0 0; color: #9aa39f; font-size: .92rem; line-height: 1.6; }
+
+    .pr-final { text-align: center; }
+    .pr-final .pr-cta { display: inline-block; padding: 15px 34px; font-size: 1.02rem; }
+    .pr-final small { display: block; color: #6b7280; margin-top: 12px; font-size: .8rem; }
+
+    .pr-skeleton { color: #6b7280; text-align: center; padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <section class="lp">
+    <nav class="lp-nav">
+      <a class="lp-brand" href="/" aria-label="Foodlog home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>foodlog</span>
+      </a>
+      <div class="lp-links">
+        <a href="/#how">How it works</a>
+        <a href="/#features">Features</a>
+        <a href="/foods">Food library</a>
+        <a href="/pricing">Pricing</a>
+      </div>
+      <div class="lp-nav-cta">
+        <a class="pr-cta solid" href="/downloads/foodlog-android.apk">Get Android</a>
+      </div>
+    </nav>
+
+    <main class="pr-wrap">
+      <header class="pr-head">
+        <h1>Start free. Pay when it's worth it.</h1>
+        <p id="pr-sub">Your first scans are free. After that, a pass costs less than a soda — and nothing renews on its own.</p>
+        <div class="pr-methods">
+          <span class="pr-pill">Hosted checkout</span>
+          <span class="pr-pill">Visa &amp; Mastercard</span>
+          <span class="pr-pill">Apple Pay</span>
+        </div>
+      </header>
+
+      <div id="pr-notice"></div>
+      <div id="pr-plans" class="pr-skeleton">Loading prices…</div>
+
+      <section class="pr-faq">
+        <h2>Straight answers</h2>
+        <dl>
+          <dt>Will it charge me every month?</dt>
+          <dd>No. Nothing renews on its own. A pass runs out and you buy another one when you want to — like a data bundle.</dd>
+
+          <dt>Can I use it without paying at all?</dt>
+          <dd>Yes. You start with free scans, and you can earn more each day by watching a short ad. A pass just skips the ads and gives you a lot more scans.</dd>
+
+          <dt>How can I pay for a scan pass?</dt>
+          <dd>Choose a plan below to open the payment provider. Each pass is a one-time purchase.</dd>
+
+          <dt>What happens when my scans run out?</dt>
+          <dd>Typing food in by hand keeps working, free and unlimited. Only photo scans use the AI, so only photo scans cost anything.</dd>
+
+          <dt>What if a scan gets it wrong?</dt>
+          <dd>Edit anything before you save it. If a scan fails on our side, that scan goes straight back to your balance.</dd>
+
+          <dt>Will it work on my phone?</dt>
+          <dd>It's a small Android app (v1.6.0, Target SDK 36) built to run smoothly on any Android phone. If your camera works, it works.</dd>
+
+          <dt>How do I delete my account and data?</dt>
+          <dd>You can delete your account and all meal logs anytime inside the Android app (Account → Delete Account &amp; Data) or on the web at <a href="/delete-account" style="color:#a3e635">/delete-account</a>.</dd>
+        </dl>
+      </section>
+
+      <div class="pr-final">
+        <a class="pr-cta solid" id="pr-final-cta" href="/downloads/foodlog-android.apk">Download Android &amp; get 5 free scans</a>
+        <small>Android APK · <a href="/delete-account" style="color:#9aa39f">Account &amp; Data Deletion</a></small>
+      </div>
+    </main>
+  </section>
+
+<script>
+(async function () {
+  const plansEl  = document.getElementById('pr-plans');
+  const noticeEl = document.getElementById('pr-notice');
+  const subEl    = document.getElementById('pr-sub');
+  const finalCta = document.getElementById('pr-final-cta');
+  let money = n => 'KSh ' + Number(n).toLocaleString('en-KE');
+
+  let data;
+  try {
+    const res = await fetch('/api/billing/plans');
+    if (!res.ok) throw new Error('bad status ' + res.status);
+    data = await res.json();
+  } catch (err) {
+    plansEl.className = 'pr-skeleton';
+    plansEl.textContent = "Couldn't load prices just now. Please refresh.";
+    return;
+  }
+
+  if (data.currency === 'USD') {
+    money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+
+  if (data.free_scans) {
+    subEl.textContent =
+      'Your first ' + data.free_scans + ' photo scans are free, and you can earn more by watching a short ad. Buy a pass through hosted checkout when you want to skip the ads — nothing renews on its own.';
+    finalCta.textContent = 'Download Android and get ' + data.free_scans + ' free scans';
+  }
+
+  if (data.test_mode) {
+    noticeEl.innerHTML =
+      '<div class="pr-note test">Test mode — no real money will be charged.</div>';
+  }
+
+  plansEl.className = 'pr-grid';
+
+  var freeCard =
+    '<div class="pr-card">' +
+      '<h2>Free</h2>' +
+      '<p class="pr-tag">No payment, ever</p>' +
+      '<p class="pr-price">' + money(0) + '</p>' +
+      '<p class="pr-window">always</p>' +
+      '<ul class="pr-list">' +
+        '<li>' + (data.free_scans || 5) + ' photo scans to start</li>' +
+        '<li>Watch a short ad, earn another scan</li>' +
+        '<li class="dim">Up to ' + (data.ad_daily_cap || 5) + ' free scans a day</li>' +
+        '<li class="dim">Unlimited manual entries</li>' +
+      '</ul>' +
+      '<a class="pr-cta ghost" href="/downloads/foodlog-android.apk">Start free</a>' +
+    '</div>';
+
+  plansEl.innerHTML = freeCard + (data.plans || []).map(function (p) {
+    return '' +
+      '<div class="pr-card' + (p.recommended ? ' best' : '') + '">' +
+        (p.recommended ? '<span class="pr-badge">Most popular</span>' : '') +
+        '<h2>' + p.name + '</h2>' +
+        '<p class="pr-tag">' + p.tagline + '</p>' +
+        '<p class="pr-price">' + money(p.price) + '</p>' +
+        '<p class="pr-window">' + (p.days === 1 ? 'for 24 hours' : 'for ' + p.days + ' days') + '</p>' +
+        '<ul class="pr-list">' +
+          '<li>' + p.scans + ' photo scans</li>' +
+          '<li class="dim">' + money(p.price_per_scan) + ' per scan</li>' +
+          '<li class="dim">One-time payment</li>' +
+          '<li class="dim">Unlimited manual entries</li>' +
+        '</ul>' +
+        '<a class="pr-cta ' + (p.recommended ? 'solid' : 'ghost') + '" ' + (data.payments_available ? 'href="#checkout" data-plan="' + p.id + '">Choose pass' : 'aria-disabled="true">Checkout unavailable') + '</a>' +
+      '</div>';
+  }).join('');
+  let busy = false;
+  plansEl.addEventListener('click', async event => {
+    const link = event.target.closest('[data-plan]');
+    if (!link) return;
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      const token = JSON.parse(localStorage.getItem('foodlog_session') || '{}')?.token;
+      if (!token) { noticeEl.innerHTML = '<a href="/app">Sign in to FoodLog</a>, then return here to choose your pass.'; noticeEl.scrollIntoView(); return; }
+      const response = await fetch('/api/billing/checkout', { method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body: JSON.stringify({plan_id:link.dataset.plan}) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in to FoodLog again.' : result.error || 'Checkout unavailable.');
+      const url = new URL(result.authorization_url);
+      if (url.origin !== 'https://checkout.paystack.com') throw new Error('Could not open the payment provider.');
+      location.assign(url.href);
+    } catch (e) { noticeEl.textContent = e.message; noticeEl.scrollIntoView(); } finally { busy = false; }
+  });
+})();
+</script>
+</body>
+</html>

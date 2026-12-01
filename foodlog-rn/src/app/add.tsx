@@ -514,24 +514,19 @@ function SearchTab({ date, meal }: { date: string; meal: MealName }) {
 
 /* ──────────────────────────────── Scan ──────────────────────────────── */
 
-async function pickImage(fromCamera: boolean): Promise<string | null> {
-  const perm = fromCamera
-    ? await ImagePicker.requestCameraPermissionsAsync()
-    : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) {
-    Alert.alert('Permission needed', `Please allow ${fromCamera ? 'camera' : 'photo'} access in Settings to add meals from pictures.`);
-    return null;
+async function pickImage(fromCamera: boolean, browseFiles: boolean): Promise<string | null> {
+  if (fromCamera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    throw new Error('Allow camera access in Settings, or choose a photo from your gallery.');
   }
-  const res = fromCamera
-    ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
-    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-  if (res.canceled || !res.assets?.[0]) return null;
-  try {
-    const out = await manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
-    return out.base64 ? `data:image/jpeg;base64,${out.base64}` : null;
-  } catch {
-    return null;
-  }
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+  const result = fromCamera ? await ImagePicker.launchCameraAsync(options)
+    : await ImagePicker.launchImageLibraryAsync({ ...options, legacy: browseFiles });
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  const resize = asset.width >= asset.height ? { width: Math.min(asset.width || 1024, 1024) } : { height: Math.min(asset.height || 1024, 1024) };
+  const out = await manipulateAsync(asset.uri, [{ resize }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
+  if (!out.base64) throw new Error('Could not read this photo. Try another image.');
+  return 'data:image/jpeg;base64,' + out.base64;
 }
 
 function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged[], photo?: string, source?: string) => void }) {
@@ -541,16 +536,19 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
   const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
 
-  const run = async (fromCamera: boolean) => {
+  const picking = useRef(false);
+  const run = async (fromCamera: boolean, browseFiles = false) => {
+    if (picking.current) return;
+    picking.current = true;
     setError('');
-    const data = await pickImage(fromCamera);
-    if (!data) return;
-    setPhoto(data);
-    setItems([]);
-    setSummary('');
-    if (!token) return setError('Please sign in again to scan meals.');
-    setLoading(true);
     try {
+      const data = await pickImage(fromCamera, browseFiles);
+      if (!data) return;
+      setPhoto(data);
+      setItems([]);
+      setSummary('');
+      if (!token) return setError('Please sign in again to scan meals.');
+      setLoading(true);
       const res = await api.scan(token, data);
       if (!res.items?.length) {
         setError(res.summary || 'No food detected. Try a clearer photo of the whole plate.');
@@ -561,6 +559,7 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
     } catch (e: any) {
       setError(e?.message || 'Could not read that photo. Try again.');
     } finally {
+      picking.current = false;
       setLoading(false);
     }
   };
@@ -594,8 +593,9 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
 
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
           <BigButton icon="camera" label="Take photo" onPress={() => run(true)} solid />
-          <BigButton icon="image-outline" label="Upload" onPress={() => run(false)} />
+          <BigButton icon="image-outline" label="Gallery" onPress={() => run(false)} />
         </View>
+        {Platform.OS === 'android' && <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => run(false, true)}><Txt color={C.brand}>Browse files instead</Txt></Pressable>}
 
         {loading && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, justifyContent: 'center' }}>

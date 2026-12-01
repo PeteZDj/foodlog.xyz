@@ -42,7 +42,7 @@ import { C, font, radius } from '@/theme';
 import { initials, num, round1 } from '@/util';
 import { Txt } from '@/ui';
 
-const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.2';
+const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.3';
 const IOS_URL = 'https://foodlog.xyz/ios';
 const isIOS = Platform.OS === 'ios';
 
@@ -334,7 +334,7 @@ export default function AccountScreen() {
                   {scansLeft} photo scans available
                 </Txt>
                 <Txt f={font.body} size={12.5} color={C.muted} style={{ marginTop: 2 }}>
-                  Manual logging is always free. Top up photo scans with Apple StoreKit 2, Apple Pay, Google Play Billing, Google Pay, or M-Pesa.
+                  Manual logging is always free. View scan passes and pricing for your account.
                 </Txt>
               </View>
               <View style={{ backgroundColor: C.ink, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center' }}>
@@ -347,7 +347,7 @@ export default function AccountScreen() {
               </View>
             </View>
             <Pressable
-              onPress={() => setPassModalOpen(true)}
+              onPress={() => isIOS ? setPassModalOpen(true) : Linking.openURL('https://foodlog.xyz/pricing')}
               style={{
                 marginTop: 14,
                 height: 46,
@@ -362,7 +362,7 @@ export default function AccountScreen() {
               <Txt f={font.bodyBold} size={13.5} color={C.white}>
                 {isIOS
                   ? 'Buy Scan Pass (App Store / Apple Pay)'
-                  : 'Buy Scan Pass (Google Play / Apple Pay)'}
+                  : 'View scan passes on foodlog.xyz'}
               </Txt>
             </Pressable>
           </View>
@@ -390,7 +390,7 @@ export default function AccountScreen() {
             <LinkRow icon="options-outline" label="Adjust goals" onPress={() => router.push('/goals')} />
             <LinkRow icon="add-circle-outline" label="Create custom food" onPress={() => router.push('/custom-food')} />
             <LinkRow icon="logo-apple" label="iPhone App & iOS Install Guide" onPress={() => Linking.openURL(IOS_URL)} />
-            <LinkRow icon="download-outline" label="Get the Android app (v1.6.2)" onPress={() => Linking.openURL(APK_URL)} last />
+            <LinkRow icon="download-outline" label="Get the Android app (v1.6.3)" onPress={() => Linking.openURL(APK_URL)} last />
           </View>
 
           {/* Mobile Store Services & Notifications */}
@@ -399,10 +399,10 @@ export default function AccountScreen() {
               <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.2 }}>
                 {isIOS
                   ? 'APPLE APP STORE SERVICES & NOTIFICATIONS'
-                  : 'GOOGLE PLAY SERVICES & NOTIFICATIONS'}
+                  : 'ANDROID APP'}
               </Txt>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line2 }}>
+            {isIOS && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line2 }}>
               <Ionicons name="notifications-outline" size={19} color={C.ink} />
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Txt f={font.bodySemi} size={14} color={C.ink}>
@@ -413,13 +413,13 @@ export default function AccountScreen() {
                 </Txt>
               </View>
               <Switch value={pushEnabled} onValueChange={handleTogglePush} />
-            </View>
+            </View>}
             <LinkRow
               icon="cloud-download-outline"
               label={checkingUpdate ? 'Checking for updates…' : `Check for Updates (v${APP_VERSION_NAME})`}
               onPress={handleCheckUpdates}
             />
-            <LinkRow
+            {isIOS && <><LinkRow
               icon="star-outline"
               label={isIOS ? 'Rate Foodlog on the App Store' : 'Rate Foodlog on Google Play'}
               onPress={() => (isIOS ? openAppStoreListing() : openPlayStoreListing())}
@@ -435,7 +435,7 @@ export default function AccountScreen() {
               }
               onPress={handleVerifyIntegrity}
               last
-            />
+            /></>}
           </View>
 
           <SectionCard
@@ -476,7 +476,7 @@ export default function AccountScreen() {
           </Pressable>
 
           <Txt f={font.mono} size={11} color={C.muted2} align="center" style={{ marginTop: 4 }}>
-            Foodlog v{APP_VERSION_NAME} (Build {APP_VERSION_CODE}) · App Store & Google Play Ready
+            Foodlog v{APP_VERSION_NAME} (Build {APP_VERSION_CODE})
           </Txt>
         </View>
       </ScrollView>

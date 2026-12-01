@@ -3,11 +3,11 @@
     "foodlog": {
       "mandatory": false,
       "aabUrl": "https://foodlog.xyz/downloads/foodlog.aab",
-      "versionCode": 9,
+      "versionCode": 10,
       "sizeMB": 64.5,
-      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.6.2.apk",
-      "notes": "Download Android updates directly from FoodLog. For older builds, open foodlog.xyz in your browser and choose Android app.",
-      "versionName": "1.6.2"
+      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.6.3.apk",
+      "notes": "Choose meal photos from Gallery or Browse files without library-wide permission.",
+      "versionName": "1.6.3"
     }
   }
 }

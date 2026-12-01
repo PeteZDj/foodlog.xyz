@@ -74,7 +74,7 @@
             <input id="delEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
           </div>
           <div class="del-field">
-            <label for="delPassword">Password (leave blank if you sign in with Google)</label>
+            <label for="delPassword">Password (Google users: sign in to FoodLog in this browser first)</label>
             <input id="delPassword" type="password" placeholder="••••••••" autocomplete="current-password" />
           </div>
           <div class="del-field">
@@ -112,7 +112,7 @@
         btn.textContent = 'Deleting account…';
 
         try {
-          const token = localStorage.getItem('foodlog_token') || '';
+          const token = JSON.parse(localStorage.getItem('foodlog_session') || '{}')?.token || localStorage.getItem('foodlog_token') || '';
           const headers = { 'Content-Type': 'application/json' };
           if (token) headers['Authorization'] = 'Bearer ' + token;
 
@@ -127,6 +127,7 @@
           }
           localStorage.removeItem('foodlog_token');
           localStorage.removeItem('foodlog_user');
+          localStorage.removeItem('foodlog_session');
           msg.className = 'del-msg ok';
           msg.textContent = data.message || 'Your account and all associated data have been permanently deleted.';
           form.reset();

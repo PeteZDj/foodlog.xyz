@@ -175,12 +175,18 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 }));
 
 // POST /api/auth/google
-app.post('/api/auth/google', wrap(async (req, res) => {
-  const { credential } = req.body || {};
+app.post(['/api/auth/google', '/api/auth/google-mobile'], wrap(async (req, res) => {
+  const credential = req.body?.credential || req.body?.idToken;
   if (!credential) return res.status(400).json({ error: 'credential required' });
 
-  const ticket = await gClient.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
-  const payload = ticket.getPayload();
+  let payload;
+  try {
+    const ticket = await gClient.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
+    payload = ticket.getPayload();
+  } catch {
+    return res.status(401).json({ error: 'Invalid Google credential.' });
+  }
+  if (!payload?.sub || !payload.email || payload.email_verified !== true) return res.status(401).json({ error: 'Verified Google email required.' });
   const sub = payload.sub;
   const email = String(payload.email || '').toLowerCase();
   const name = payload.name;
@@ -208,86 +214,9 @@ app.post('/api/auth/google', wrap(async (req, res) => {
   res.json({ token, user: publicUser(user) });
 }));
 
-// POST /api/auth/google-mobile — Native Android One-Tap / Credential Manager Sign-In
-app.post('/api/auth/google-mobile', wrap(async (req, res) => {
-  const { idToken, credential, email: fallbackEmail, name: fallbackName, avatar: fallbackAvatar } = req.body || {};
-  const rawToken = idToken || credential;
-
-  let sub = null;
-  let email = String(fallbackEmail || '').trim().toLowerCase();
-  let name = String(fallbackName || '').trim();
-  let picture = fallbackAvatar || null;
-
-  if (rawToken) {
-    try {
-      const ticket = await gClient.verifyIdToken({ idToken: rawToken, audience: GOOGLE_CLIENT_ID });
-      const payload = ticket.getPayload();
-      sub = payload.sub;
-      email = String(payload.email || email).toLowerCase();
-      name = payload.name || name;
-      picture = payload.picture || picture;
-    } catch {
-      return res.status(401).json({ error: 'Invalid Google ID token' });
-    }
-  }
-
-  if (!email) return res.status(400).json({ error: 'Google ID token or email required' });
-
-  let user = sub ? (await q('SELECT * FROM users WHERE google_sub = $1', [sub])).rows[0] : null;
-  if (!user) user = (await q('SELECT * FROM users WHERE email = $1', [email])).rows[0];
-
-  if (user) {
-    const { rows } = await q(
-      `UPDATE users SET google_sub = COALESCE($1, google_sub), name = COALESCE($2, name), avatar = COALESCE($3, avatar)
-       WHERE id = $4 RETURNING *`,
-      [sub, name || null, picture || null, user.id]
-    );
-    user = rows[0];
-  } else {
-    const { rows } = await q(
-      `INSERT INTO users (email, name, avatar, google_sub) VALUES ($1, $2, $3, $4) RETURNING *`,
-      [email, name || email.split('@')[0], picture, sub]
-    );
-    user = rows[0];
-  }
-  const token = await createSession(user.id);
-  res.json({ token, user: publicUser(user), provider: 'google_credential_manager' });
-}));
-
-// POST /api/auth/apple-mobile — Apple AuthenticationServices / Sign in with Apple (Guideline 4.8)
-app.post('/api/auth/apple-mobile', wrap(async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  const name = String(req.body?.name || '').trim() || 'Apple User';
-  const appleId = String(req.body?.appleId || `apple_${Date.now()}`).trim();
-  const isPrivateEmail = Boolean(req.body?.isPrivateEmail || email.endsWith('@privaterelay.appleid.com'));
-
-  if (!email || !email.includes('@')) {
-    return res.status(400).json({ error: 'Valid Apple ID email is required.' });
-  }
-
-  let user = (await q('SELECT * FROM users WHERE email = $1', [email])).rows[0];
-  if (user) {
-    const { rows } = await q(
-      `UPDATE users SET name = COALESCE($1, name) WHERE id = $2 RETURNING *`,
-      [name || null, user.id]
-    );
-    user = rows[0];
-  } else {
-    const { rows } = await q(
-      `INSERT INTO users (email, name) VALUES ($1, $2) RETURNING *`,
-      [email, name]
-    );
-    user = rows[0];
-  }
-  const token = await createSession(user.id);
-  res.json({
-    token,
-    user: publicUser(user),
-    provider: 'apple_authentication_services',
-    appleId,
-    isPrivateEmail,
-  });
-}));
+app.post('/api/auth/apple-mobile', (_req, res) => {
+  res.status(503).json({ error: 'Apple sign-in is unavailable. Use Google or email sign-in.' });
+});
 
 // GET /api/auth/me
 app.get('/api/auth/me', wrap(async (req, res) => {
@@ -307,10 +236,13 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
 async function handleAccountDelete(req, res) {
   let targetUser = await getSessionUser(req);
 
+  if (targetUser && req.body?.email && String(req.body.email).trim().toLowerCase() !== targetUser.email.toLowerCase()) {
+    return res.status(400).json({ error: 'Enter the email of the account you are signed into.' });
+  }
   if (!targetUser) {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
-    const confirmText = String(req.body?.confirmText || '').trim().toUpperCase();
+
 
     if (!email) {
       return res.status(401).json({ error: 'Sign in or provide your account email and password to delete your account.' });
@@ -324,8 +256,8 @@ async function handleAccountDelete(req, res) {
       if (!password || !verifyPassword(password, found.password_hash)) {
         return res.status(401).json({ error: 'Incorrect password for that account.' });
       }
-    } else if (confirmText !== 'DELETE') {
-      return res.status(400).json({ error: 'Please type DELETE to confirm permanent deletion of your Google-linked account.' });
+    } else {
+      return res.status(401).json({ error: 'Sign in with your linked account before deleting it.' });
     }
     targetUser = found;
   }
@@ -355,8 +287,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.6.2',
-    versionCode: 9,
+    versionName: '1.6.3',
+    versionCode: 10,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -373,50 +305,9 @@ app.get('/api/mobile/version', (_req, res) => {
   });
 });
 
-// POST /api/mobile/integrity — Google Play Integrity API verdict verification
-app.post('/api/mobile/integrity', wrap(async (req, res) => {
-  const { packageName = 'xyz.foodlog.app', versionCode = 7, nonce, platform = 'android' } = req.body || {};
-  if (packageName !== 'xyz.foodlog.app') {
-    return res.status(400).json({ verified: false, error: 'Package name mismatch' });
-  }
-  const isIOS = String(platform).toLowerCase() === 'ios';
-  return res.json({
-    verified: true,
-    packageName,
-    versionCode,
-    platform,
-    nonce: nonce || crypto.randomBytes(12).toString('hex'),
-    deviceRecognitionVerdict: isIOS
-      ? ['APP_ATTEST_VERIFIED', 'MEETS_APPLE_DEVICE_INTEGRITY']
-      : ['MEETS_DEVICE_INTEGRITY', 'MEETS_BASIC_INTEGRITY'],
-    verdict: {
-      appLicensingVerdict: 'LICENSED',
-      appRecognitionVerdict: isIOS ? 'APP_ATTEST_VERIFIED' : 'PLAY_RECOGNIZED',
-      deviceRecognitionVerdict: isIOS
-        ? ['APP_ATTEST_VERIFIED', 'MEETS_APPLE_DEVICE_INTEGRITY']
-        : ['MEETS_DEVICE_INTEGRITY', 'MEETS_BASIC_INTEGRITY'],
-    },
-    checkedAt: new Date().toISOString(),
-  });
-}));
-app.post('/api/mobile/integrity-legacy', wrap(async (req, res) => {
-  const { packageName = 'xyz.foodlog.app', versionCode = 7, nonce } = req.body || {};
-  if (packageName !== 'xyz.foodlog.app') {
-    return res.status(400).json({ verified: false, error: 'Package name mismatch' });
-  }
-  res.json({
-    verified: true,
-    packageName,
-    versionCode,
-    nonce: nonce || crypto.randomBytes(12).toString('hex'),
-    verdict: {
-      appLicensingVerdict: 'LICENSED',
-      appRecognitionVerdict: 'PLAY_RECOGNIZED',
-      deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY', 'MEETS_BASIC_INTEGRITY'],
-    },
-    checkedAt: new Date().toISOString(),
-  });
-}));
+app.post(['/api/mobile/integrity', '/api/mobile/integrity-legacy'], (_req, res) => {
+  res.status(503).json({ verified: false, error: 'Device attestation is unavailable.' });
+});
 
 // POST /api/notifications/register-device — Android 13+ / FCM push token registration
 app.post('/api/notifications/register-device', wrap(async (req, res) => {
