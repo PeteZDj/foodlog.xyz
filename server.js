@@ -355,22 +355,19 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.6.1',
-    versionCode: 8,
+    versionName: '1.6.2',
+    versionCode: 9,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
-    playStoreUrl: 'https://play.google.com/store/apps/details?id=xyz.foodlog.app',
-    playStoreMarketUri: 'market://details?id=xyz.foodlog.app',
     directApkUrl: 'https://foodlog.xyz/downloads/foodlog.apk',
     aabAvailable: true,
     targetSdkVersion: 36,
     compileSdkVersion: 36,
     releaseNotes: [
-      'Fix Google sign-in opening an unmatched route on Android.',
+      'Android updates download directly from foodlog.xyz.',
       'Google Play Billing v7+ & Google Pay support for AI Photo Scan Passes (Day, Month & 3-Month passes).',
       'In-App Account & Data Deletion compliance flow in Account settings and on foodlog.xyz/delete-account.',
-      'Google Play In-App Updates & In-App Review integration (removed sideload installer permission).',
       'Verified Android App Links (https://foodlog.xyz), Play Integrity API attestation, and Android 13+ notification reminders.',
     ],
   });

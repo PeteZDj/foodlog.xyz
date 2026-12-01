@@ -1,13 +1,6 @@
-// Google Play Store & Web Update Helper for Foodlog (xyz.foodlog.app).
-//
-// Uses Google Play In-App Updates / Play Store market:// intent first, with a
-// clean HTTPS fallback — no REQUEST_INSTALL_PACKAGES permission required, so
-// the app is 100% compliant with Google Play Console policies.
-
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
-import { PLAY_STORE_MARKET_URI } from '@/lib/googlePlay';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
 
@@ -33,9 +26,9 @@ export function getInstalledVersionCode(): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Installed versionName, e.g. "1.6.1". */
+/** Installed versionName, e.g. "1.6.2". */
 export function getInstalledVersionName(): string {
-  return Application.nativeApplicationVersion || '1.6.1';
+  return Application.nativeApplicationVersion || '1.6.2';
 }
 
 /** Fetch the latest published build info for this app, or null on any failure. */
@@ -63,28 +56,10 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   return latest.versionCode > getInstalledVersionCode() ? latest : null;
 }
 
-/**
- * Launch Google Play Store update (or browser download fallback) without
- * requiring REQUEST_INSTALL_PACKAGES.
- */
-export async function downloadAndInstall(
-  apkUrl: string,
-  onProgress?: (fraction: number) => void,
-): Promise<void> {
-  if (Platform.OS !== 'android') {
-    throw new Error('Updates are only supported on Android.');
+export async function downloadAndInstall(apkUrl: string): Promise<void> {
+  const url = new URL(apkUrl);
+  if (url.origin !== 'https://foodlog.xyz' || !/^\/downloads\/[\w.-]+\.apk$/.test(url.pathname)) {
+    throw new Error('FoodLog returned an invalid update link.');
   }
-  onProgress?.(0.5);
-  try {
-    const canMarket = await Linking.canOpenURL(PLAY_STORE_MARKET_URI);
-    if (canMarket) {
-      onProgress?.(1);
-      await Linking.openURL(PLAY_STORE_MARKET_URI);
-      return;
-    }
-  } catch {
-    // fallback to HTTPS apkUrl
-  }
-  onProgress?.(1);
-  await Linking.openURL(apkUrl);
+  await Linking.openURL(url.href);
 }

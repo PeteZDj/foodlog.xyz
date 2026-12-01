@@ -34,7 +34,6 @@ type Phase = 'idle' | 'available' | 'downloading' | 'error';
 export function UpdateGate() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const checking = useRef(false);
   const appState = useRef(AppState.currentState);
@@ -71,10 +70,9 @@ export function UpdateGate() {
   const onUpdate = useCallback(async () => {
     if (!info) return;
     setPhase('downloading');
-    setProgress(0);
     setError(null);
     try {
-      await downloadAndInstall(info.apkUrl, setProgress);
+      await downloadAndInstall(info.apkUrl);
       setPhase('available');
     } catch (e: any) {
       setError(e?.message ? String(e.message) : 'Update failed. Please try again.');
@@ -94,7 +92,6 @@ export function UpdateGate() {
   if (!visible || !info) return null;
 
   const downloading = phase === 'downloading';
-  const pct = Math.round(progress * 100);
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={info.mandatory ? undefined : onLater}>
@@ -112,14 +109,7 @@ export function UpdateGate() {
 
           {!!info.notes && <Text style={styles.notes}>{info.notes}</Text>}
 
-          {downloading && (
-            <View style={styles.progressBlock}>
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.max(4, pct)}%`, backgroundColor: ACCENT }]} />
-              </View>
-              <Text style={styles.progressText}>Downloading… {pct}%</Text>
-            </View>
-          )}
+          <Text style={styles.notes}>Download the signed APK from foodlog.xyz, then open it and tap Update.</Text>
 
           {phase === 'error' && !!error && <Text style={styles.error}>{error}</Text>}
 
@@ -131,7 +121,7 @@ export function UpdateGate() {
             {downloading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.primaryText}>{phase === 'error' ? 'Retry update' : 'Update now'}</Text>
+              <Text style={styles.primaryText}>{phase === 'error' ? 'Retry update' : 'Download update'}</Text>
             )}
           </Pressable>
 

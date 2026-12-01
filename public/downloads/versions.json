@@ -1,14 +1,13 @@
 {
   "apps": {
     "foodlog": {
-      "playStoreUrl": "https://play.google.com/store/apps/details?id=xyz.foodlog.app",
       "mandatory": false,
       "aabUrl": "https://foodlog.xyz/downloads/foodlog.aab",
-      "versionCode": 8,
+      "versionCode": 9,
       "sizeMB": 64.5,
-      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.6.1.apk",
-      "notes": "Fixes Google sign-in routing and retries offline photo meal uploads.",
-      "versionName": "1.6.1"
+      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.6.2.apk",
+      "notes": "Download Android updates directly from FoodLog. For older builds, open foodlog.xyz in your browser and choose Android app.",
+      "versionName": "1.6.2"
     }
   }
 }

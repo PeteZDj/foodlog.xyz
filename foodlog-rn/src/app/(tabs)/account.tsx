@@ -1,3 +1,4 @@
+import { fetchLatest, getInstalledVersionCode, downloadAndInstall } from '@/lib/updater';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -41,7 +42,7 @@ import { C, font, radius } from '@/theme';
 import { initials, num, round1 } from '@/util';
 import { Txt } from '@/ui';
 
-const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.1';
+const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.2';
 const IOS_URL = 'https://foodlog.xyz/ios';
 const isIOS = Platform.OS === 'ios';
 
@@ -208,6 +209,19 @@ export default function AccountScreen() {
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
     try {
+      if (!isIOS) {
+        const latest = await fetchLatest();
+        if (!latest) throw new Error('Update check unavailable');
+        if (latest.versionCode <= getInstalledVersionCode()) {
+          Alert.alert('Up to date', 'You have the latest Android release from FoodLog.');
+          return;
+        }
+        Alert.alert('FoodLog ' + latest.versionName, latest.notes, [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Download update', onPress: () => downloadAndInstall(latest.apkUrl).catch(() => Alert.alert('Download failed', 'Please try again.')) },
+        ]);
+        return;
+      }
       const v = await checkPlayStoreVersion();
       if (v.upToDate) {
         Alert.alert(
@@ -221,14 +235,14 @@ export default function AccountScreen() {
           [
             { text: 'Later', style: 'cancel' },
             {
-              text: isIOS ? 'Update on App Store' : 'Update on Google Play',
-              onPress: () => (isIOS ? openAppStoreListing() : openPlayStoreListing()),
+              text: 'Update on App Store',
+              onPress: () => openAppStoreListing(),
             },
           ],
         );
       }
     } catch {
-      Alert.alert('Update Check', `Foodlog v${APP_VERSION_NAME} (Build ${APP_VERSION_CODE}) is installed.`);
+      Alert.alert('Update check unavailable', 'Please try again when you are online.');
     } finally {
       setCheckingUpdate(false);
     }
@@ -376,7 +390,7 @@ export default function AccountScreen() {
             <LinkRow icon="options-outline" label="Adjust goals" onPress={() => router.push('/goals')} />
             <LinkRow icon="add-circle-outline" label="Create custom food" onPress={() => router.push('/custom-food')} />
             <LinkRow icon="logo-apple" label="iPhone App & iOS Install Guide" onPress={() => Linking.openURL(IOS_URL)} />
-            <LinkRow icon="download-outline" label="Get the Android app (v1.6.1)" onPress={() => Linking.openURL(APK_URL)} last />
+            <LinkRow icon="download-outline" label="Get the Android app (v1.6.2)" onPress={() => Linking.openURL(APK_URL)} last />
           </View>
 
           {/* Mobile Store Services & Notifications */}
