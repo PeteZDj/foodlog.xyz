@@ -1,3 +1,5 @@
+import { DiaryCalendar } from '@/components/DiaryCalendar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -14,6 +16,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const { getDay, goals, setWater, updateItem, removeItem } = useFoodlog();
   const [selected, setSelected] = useState(todayKey());
+  const [calendar,setCalendar] = useState(false);
   const [editing, setEditing] = useState<FoodItem | null>(null);
 
   const day = getDay(selected);
@@ -40,7 +43,7 @@ export default function TodayScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Header */}
-      <View style={{ backgroundColor: C.ink, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 16 }}>
+      <LinearGradient colors={['#083D36','#087752','#0A8955']} start={{x:0,y:0}} end={{x:1,y:1}} style={{paddingTop:insets.top+6,paddingHorizontal:18,paddingBottom:10}}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Wordmark />
           <Pressable
@@ -67,9 +70,9 @@ export default function TodayScreen() {
           <Pressable onPress={() => go(-1)} hitSlop={12} style={{ width: 40, height: 34, justifyContent: 'center' }}>
             <Ionicons name="chevron-back" size={22} color={C.white} />
           </Pressable>
-          <Pressable onPress={() => setSelected(todayKey())} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Open calorie calendar for '+selected} onPress={()=>setCalendar(true)} hitSlop={8} style={{flexDirection:'row',gap:7,alignItems:'center',paddingHorizontal:14,paddingVertical:7,backgroundColor:'#FFFFFF20',borderRadius:18}}>
             <Txt f={font.bold} size={15} color={C.white}>
-              {longDate(selected)}
+              {longDate(selected)}  ▾
             </Txt>
           </Pressable>
           <Pressable
@@ -80,11 +83,14 @@ export default function TodayScreen() {
             <Ionicons name="chevron-forward" size={22} color={C.white} />
           </Pressable>
         </View>
-      </View>
+      </LinearGradient>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }} showsVerticalScrollIndicator={false}>
+      {calendar && <DiaryCalendar selected={selected} close={()=>setCalendar(false)} choose={key=>{setSelected(key);setCalendar(false);}} kcal={key=>{
+        const entries=getDay(key).items;return entries.length?totalsOf(entries).calories:null;
+      }}/>}
+      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 10 }} showsVerticalScrollIndicator={false}>
         {/* Calories */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 18 }}>
+        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
             <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
               DAILY ENERGY
@@ -92,7 +98,7 @@ export default function TodayScreen() {
             <Pill label={status.label} bg={status.bg} fg={status.fg} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-            <CalorieRing value={totals.calories} goal={goals.calories} fill={status.fill} />
+            <CalorieRing size={108} thickness={9} value={totals.calories} goal={goals.calories} fill={status.fill} />
             <View style={{ flex: 1, gap: 14 }}>
               <StatCol value={num(totals.calories)} label="Eaten (kcal)" />
               <StatCol value={num(goals.calories)} label="Daily goal" />
@@ -102,7 +108,7 @@ export default function TodayScreen() {
         </View>
 
         {/* Macros */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 18, gap: 14 }}>
+        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14, gap: 9 }}>
           <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
             MACRO BALANCE
           </Txt>
@@ -121,7 +127,7 @@ export default function TodayScreen() {
         </View>
 
         {/* Water */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 18 }}>
+        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
               HYDRATION
@@ -142,8 +148,8 @@ export default function TodayScreen() {
                     height: 34,
                     borderRadius: 6,
                     borderWidth: 1.5,
-                    borderColor: filled ? C.ink : C.line,
-                    backgroundColor: filled ? C.ink : C.card,
+                    borderColor: filled ? C.water : C.line,
+                    backgroundColor: filled ? C.water : C.card,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>

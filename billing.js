@@ -108,6 +108,14 @@ export async function initBillingDb(q) {
     id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     day DATE NOT NULL, image TEXT NOT NULL, result JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE(user_id,day,id))`);
+  await q(`ALTER TABLE foodlog_photos
+    ADD COLUMN IF NOT EXISTS taken_local TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS utc_offset TEXT,
+    ADD COLUMN IF NOT EXISTS meal_tag TEXT,
+    ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS import_key TEXT`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS foodlog_photos_import ON foodlog_photos(user_id,import_key)");
   await q("CREATE INDEX IF NOT EXISTS foodlog_photos_owner_day ON foodlog_photos(user_id,day)");
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS scan_credits INT NOT NULL DEFAULT ${FREE_SCANS_ON_SIGNUP}`);
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS credits_expire_at TIMESTAMPTZ`);

@@ -165,6 +165,7 @@
   let weekAnchor = todayIso();
   let monthAnchor = todayIso();
   let scanStream = null;
+  let scanCapturedAt = null;
   let scanImage = "";
   let scanItems = [];
   let scanSummary = "";
@@ -1325,7 +1326,7 @@
     $$("[data-scan-meal]").forEach(button => button.addEventListener("click", () => { selectedMeal = button.dataset.scanMeal; renderScanMealSelector(); }));
   }
   async function openScanModal(meal = mealForCurrentTime()) {
-    selectedMeal = meal; scanImage = ""; scanItems = [];
+    scanCapturedAt = null; selectedMeal = meal; scanImage = ""; scanItems = [];
     $("#scanResults").hidden = true; $("#scanResults").innerHTML = "";
     $("#scanResultControls").hidden = true; $("#scanControls").hidden = false;
     $("#scanHint").hidden = false; $("#scanMealSelector").hidden = false;
@@ -1429,7 +1430,7 @@
     const meal = selectedMeal, planned = selectedDate > todayIso();
     checked.forEach(item => {
       const food = normalizeFood({ id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: item.name, serving: item.serving, category: mapScanCategory(item.category), calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, fiber: item.fiber, source: "AI photo scan", scanned: true });
-      getDay().items.push({ ...food, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, meal, servings: Number(item._qty || 1), photo: scanImage, planned });
+      getDay().items.push({ ...food, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, meal, servings: Number(item._qty || 1), photo: scanImage, ...(scanCapturedAt ? {loggedAt:scanCapturedAt} : {}), planned });
     });
     saveState(); stopScanCamera(); closeModal("#scanModal"); renderDashboard();
     toast(planned ? "Meals planned" : "Foods logged", `${checked.length} scanned item${checked.length === 1 ? "" : "s"} added to ${meal.toLowerCase()}.`);
@@ -1531,6 +1532,7 @@
     $$("[data-describe-example]").forEach(button=>button.addEventListener("click",()=>{$("#describeInput").value=button.dataset.describeExample;$("#describeInput").focus();}));
     $("#copyYesterday").addEventListener("click",copyYesterday); $("#foodSearchInput").addEventListener("input",event=>renderFoodResults(event.target.value));
     $$("[data-food-tab]").forEach(button=>button.addEventListener("click",()=>{foodTab=button.dataset.foodTab;renderFoodTabs();renderFoodResults($("#foodSearchInput").value);}));
+    $("#addPhotoImport")?.addEventListener("click",e=>{e.currentTarget.href="/photo-import.html?day="+encodeURIComponent(selectedDate);});
     $("#addActionPhoto")?.addEventListener("click",()=>openScanModal(selectedMeal));
     $("#addActionDescribe")?.addEventListener("click",()=>openDescribeModal(selectedMeal));
     $("#addActionCreate")?.addEventListener("click",()=>openFoodEditor());
@@ -1628,6 +1630,21 @@
     const pulled = await pullServerState();
     if (!pulled) saveState();
     renderAll();
+    const readingId=new URLSearchParams(location.search).get("reading");
+    if (readingId && isAppPath() && getAuthToken()) {
+      try {
+        const response=await fetch("/api/meal-photos/"+encodeURIComponent(readingId),{headers:{Authorization:"Bearer "+getAuthToken()}});
+        if(!response.ok)throw new Error("This reading could not be opened.");
+        const photo=await response.json();
+        if(!photo.result?.items?.length)throw new Error("Scan the photo to get a reading first.");
+        selectedDate=photo.day; selectedMeal=MEALS.includes(photo.mealTag)?photo.mealTag:"Snacks";
+        scanImage=photo.image; scanCapturedAt=photo.takenLocal?photo.takenLocal+(photo.utcOffset||""):null;
+        scanItems=photo.result.items.map(item=>({...item,_qty:1,_on:true}));scanSummary=photo.result.summary||"";
+        renderDate();renderDashboard();openModal("#scanModal");
+        $("#scanPreview").src=scanImage;renderScanResults(scanItems,scanSummary);
+        history.replaceState(null,"","/app");
+      }catch(e){toast("Meal photo",e.message);}
+    }
     // Refresh when the tab becomes visible again (e.g. after logging on phone).
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

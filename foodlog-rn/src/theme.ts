@@ -7,12 +7,12 @@
 
 export const C = {
   // ── brand (food green, from favicon #37b063 → #0d5f2b) ──
-  brand: '#2E9E5B',
-  brandDark: '#17643A',
-  brandLight: '#6FCB92',
+  brand: '#078447',
+  brandDark: '#05693D',
+  brandLight: '#63E5A6',
   brandMuted: '#E4F1E9', // pale green tint for chips/badges
   brandTint: '#F1F8F3',
-  accent: '#2E9E5B',
+  accent: '#078447',
 
   // ── ink / neutrals (the monochrome core) ──
   ink: '#0A0A0A', // headers, primary buttons, protein bar
@@ -21,27 +21,27 @@ export const C = {
   text: '#141413',
   textSub: '#3F3F3D',
   subInk: '#3F3F3D',
-  muted: '#71716C',
+  muted: '#50655C',
   muted2: '#9A9A94',
   mutedLite: '#9A9A94',
 
   // ── surfaces ──
-  bg: '#F5F5F2', // paper
-  bgElevated: '#EFEFEA',
-  tint: '#EFEFEA',
+  bg: '#F4F9F7', // paper
+  bgElevated: '#EAF4EF',
+  tint: '#EAF4EF',
   card: '#FFFFFF',
-  card2: '#FAFAF8',
-  line: '#DDDDDA',
-  line2: '#ECECE9', // meter / progress track
+  card2: '#FAFDFC',
+  line: '#D7E7DF',
+  line2: '#EAF1ED', // meter / progress track
 
   white: '#FFFFFF',
   black: '#0A0A0A',
 
   // ── macro bars (grayscale, matching web + MAUI) ──
-  protein: '#0A0A0A',
-  carbs: '#3F3F3D',
-  fat: '#696965',
-  fiber: '#999993',
+  protein: '#01834D',
+  carbs: '#E5A136',
+  fat: '#5987C7',
+  fiber: '#9272BA',
 
   // ── status / semantic ──
   success: '#1D6B42',
@@ -63,12 +63,12 @@ export const C = {
   chart2: '#3F3F3D',
   chart3: '#696965',
   chart4: '#999993',
-  chart5: '#2E9E5B',
+  chart5: '#078447',
 } as const;
 
 export const GRAD = {
   brand: ['#37B063', '#0D5F2B'] as [string, string],
-  brandGlow: ['#6FCB92', '#2E9E5B'] as [string, string],
+  brandGlow: ['#63E5A6', '#078447'] as [string, string],
   ink: ['#202020', '#0A0A0A'] as [string, string],
   hero: ['#141413', '#0A0A0A'] as [string, string],
   green: ['#37B063', '#1D6B42'] as [string, string],
@@ -131,7 +131,7 @@ export const shadow = {
     elevation: 4,
   },
   brand: {
-    shadowColor: '#17643A',
+    shadowColor: '#05693D',
     shadowOpacity: 0.22,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },

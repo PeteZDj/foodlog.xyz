@@ -1,5 +1,7 @@
 'use strict';
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
+import photoMeta from './foodlog-rn/src/lib/photoMetadata.cjs';
 import express from 'express';
 import cors from 'cors';
 import pg from 'pg';
@@ -287,8 +289,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.6.4',
-    versionCode: 11,
+    versionName: '1.7.0',
+    versionCode: 12,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -297,10 +299,8 @@ app.get('/api/mobile/version', (_req, res) => {
     targetSdkVersion: 36,
     compileSdkVersion: 36,
     releaseNotes: [
-      'Android updates download directly from foodlog.xyz.',
-      'Google Play Billing v7+ & Google Pay support for AI Photo Scan Passes (Day, Month & 3-Month passes).',
-      'In-App Account & Data Deletion compliance flow in Account settings and on foodlog.xyz/delete-account.',
-      'Verified Android App Links (https://foodlog.xyz), Play Integrity API attestation, and Android 13+ notification reminders.',
+      'Batch import meal photos with their camera dates, meal tags and optional coordinates.',
+      'Tap the diary date to see calories for the month.',
     ],
   });
 });
@@ -601,19 +601,38 @@ async function recognize(req,res,user,q) {
   });
 }
 
+const photoFields = `id,day::text,to_char(taken_local,'YYYY-MM-DD"T"HH24:MI:SS') AS "takenLocal",
+  utc_offset AS "utcOffset",meal_tag AS "mealTag",latitude,longitude,result IS NOT NULL AS scanned`;
+
+app.get('/api/meal-photo-metadata.js', (_req,res) => {
+  res.type('js').sendFile('photoMetadata.cjs',{root:fileURLToPath(new URL('./foodlog-rn/src/lib/',import.meta.url))});
+});
 app.post('/api/meal-photos',wrap(async(req,res)=>{
   const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
-  const {day,image}=req.body||{};
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||typeof image!=='string'||image.length>1500000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image))return res.status(400).json({error:'Choose a valid date and compressed JPEG.'});
-  const result=await q(`INSERT INTO foodlog_photos(user_id,day,image) VALUES($1,$2,$3) RETURNING id`,[user.id,day,image]);res.json(result.rows[0]);
+  const {day,image,takenLocal=null,utcOffset=null,mealTag=null,latitude=null,longitude=null,importKey=null}=req.body||{};
+  if (!photoMeta.validDay(day) || typeof image!=='string' || image.length>1500000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image))
+    return res.status(400).json({error:'Choose a valid date and compressed JPEG.'});
+  const time=photoMeta.cameraTime(takenLocal);
+  const gps=latitude!==null || longitude!==null;
+  if ((takenLocal!==null && !time) || (utcOffset!==null && (!time || !photoMeta.offset(utcOffset))) ||
+      (mealTag!==null && !photoMeta.meals.includes(mealTag)) ||
+      (gps && !(Number.isFinite(latitude) && Math.abs(latitude)<=90 && Number.isFinite(longitude) && Math.abs(longitude)<=180)) ||
+      (importKey!==null && (typeof importKey!=='string' || !/^[\w-]{8,100}$/.test(importKey))))
+    return res.status(400).json({error:'Invalid photo metadata.'});
+  const result=await q(`INSERT INTO foodlog_photos(user_id,day,image,taken_local,utc_offset,meal_tag,latitude,longitude,import_key)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    ON CONFLICT (user_id,import_key) DO UPDATE SET import_key=EXCLUDED.import_key RETURNING ${photoFields}`,
+    [user.id,day,image,time,utcOffset,mealTag || photoMeta.tag(time),latitude,longitude,importKey]);
+  res.json(result.rows[0]);
 }));
 app.get('/api/meal-photos',wrap(async(req,res)=>{
   const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
-  res.json((await q("SELECT id,day::text,result IS NOT NULL AS scanned FROM foodlog_photos WHERE user_id=$1 ORDER BY day DESC,created_at DESC",[user.id])).rows);
+  res.set('Cache-Control','private, no-store').json((await q(`SELECT ${photoFields} FROM foodlog_photos
+    WHERE user_id=$1 ORDER BY day DESC,taken_local DESC NULLS LAST,created_at DESC`,[user.id])).rows);
 }));
 app.get('/api/meal-photos/:id',wrap(async(req,res)=>{
   const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
-  const row=(await q("SELECT image,day::text FROM foodlog_photos WHERE user_id=$1 AND id=$2",[user.id,req.params.id])).rows[0];
+  const row=(await q(`SELECT image,result,${photoFields} FROM foodlog_photos WHERE user_id=$1 AND id=$2`,[user.id,req.params.id])).rows[0];
   if(!row)return res.sendStatus(404);res.set('Cache-Control','private, no-store').json(row);
 }));
 app.post('/api/meal-photos/:id/scan',wrap(async(req,res)=>{
@@ -621,7 +640,7 @@ app.post('/api/meal-photos/:id/scan',wrap(async(req,res)=>{
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    const row=(await client.query('SELECT * FROM foodlog_photos WHERE id=$1 AND user_id=$2 FOR UPDATE',[req.params.id,user.id])).rows[0];
+    const row=(await client.query('SELECT *,to_char(taken_local,\'YYYY-MM-DD"T"HH24:MI:SS\') AS "takenLocal" FROM foodlog_photos WHERE id=$1 AND user_id=$2 FOR UPDATE',[req.params.id,user.id])).rows[0];
     if(!row){await client.query('ROLLBACK');return res.sendStatus(404);}
     let result=row.result,status=200;
     if(!result){
@@ -630,7 +649,7 @@ app.post('/api/meal-photos/:id/scan',wrap(async(req,res)=>{
       if(status!==200){await client.query('ROLLBACK');return res.status(status).json(result);}
       await client.query('UPDATE foodlog_photos SET result=$1 WHERE id=$2',[result,row.id]);
     }
-    await client.query('COMMIT');res.json({...result,image:row.image});
+    await client.query('COMMIT');res.json({...result,image:row.image,takenLocal:row.takenLocal,utcOffset:row.utc_offset,mealTag:row.meal_tag});
   }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }));
 

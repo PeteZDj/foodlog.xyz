@@ -14,6 +14,23 @@ class MealPicturesPackage : ReactPackage {
 }
 class MealPictures(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     override fun getName() = "MealPictures"
+    @ReactMethod fun metadata(uri: String, promise: Promise) {
+        val info = Arguments.createMap()
+        try {
+            context.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { stream ->
+                val exif = android.media.ExifInterface(stream)
+                exif.getAttribute("DateTimeOriginal")?.let { info.putString("DateTimeOriginal", it) }
+                exif.getAttribute("OffsetTimeOriginal")?.let { info.putString("OffsetTimeOriginal", it) }
+                val point = FloatArray(2)
+                if (exif.getLatLong(point)) {
+                    info.putDouble("latitude", point[0].toDouble())
+                    info.putDouble("longitude", point[1].toDouble())
+                }
+            }
+        } catch (_: java.io.IOException) { /* A selectable image may have no readable EXIF. */ }
+        catch (e: Exception) { promise.reject("metadata", e); return }
+        promise.resolve(info)
+    }
     @ReactMethod fun save(image: String, promise: Promise) {
         if (Build.VERSION.SDK_INT < 29) { promise.reject("storage","Gallery saving requires Android 10 or newer."); return }
         val resolver=context.contentResolver

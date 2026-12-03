@@ -3,11 +3,11 @@
     "foodlog": {
       "mandatory": false,
       "aabUrl": "https://foodlog.xyz/downloads/foodlog.aab",
-      "versionCode": 11,
+      "versionCode": 12,
       "sizeMB": 64.6,
-      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.6.4.apk",
-      "notes": "Android 10 gallery access, dated meal-photo uploads before payment, optional Pictures/FoodLog copies, and M-Pesa scan passes.",
-      "versionName": "1.6.4"
+      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.7.0.apk",
+      "notes": "Import multiple meal photos by camera date and meal time, share optional location, and browse daily calories on the monthly calendar.",
+      "versionName": "1.7.0"
     }
   }
 }

@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +68,7 @@ export default function AddScreen() {
 
   const dayCount = getDay(date).items.filter((it) => it.meal === meal).length;
 
-  const logItems = (items: Staged[], photo?: string, source?: string, mealDate = date) => {
+  const logItems = (items: Staged[], photo?: string, source?: string, mealDate = date, taggedMeal?: string | null, capturedAt?: string | null) => {
     items
       .filter((it) => it._on)
       .forEach((it) => {
@@ -78,7 +78,7 @@ export default function AddScreen() {
           entryId: id,
           name: it.name,
           serving: it.serving,
-          meal,
+          meal: taggedMeal ? (MEALS.includes(taggedMeal as MealName) ? taggedMeal as MealName : 'Snacks') : meal,
           category: it.category,
           servings: it._qty,
           calories: it.calories,
@@ -89,7 +89,7 @@ export default function AddScreen() {
           photo,
           emoji: it.emoji,
           source,
-          loggedAt: new Date().toISOString(),
+          loggedAt: capturedAt || new Date().toISOString(),
         };
         addItem(mealDate, entry);
       });
@@ -99,7 +99,7 @@ export default function AddScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Header */}
-      <View style={{ backgroundColor: C.ink, paddingTop: insets.top + 8, paddingHorizontal: 14, paddingBottom: 16 }}>
+      <LinearGradient colors={['#073C34','#0A8055']} start={{x:0,y:0}} end={{x:1,y:1}} style={{paddingTop:insets.top+6,paddingHorizontal:14,paddingBottom:10}}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Pressable onPress={() => router.back()} hitSlop={10} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close" size={20} color={C.white} />
@@ -120,7 +120,7 @@ export default function AddScreen() {
             </Txt>
           </View>
         </View>
-      </View>
+      </LinearGradient>
 
       {/* Colored tab chips */}
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 6, backgroundColor: C.bg }}>
@@ -135,7 +135,7 @@ export default function AddScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 5,
-                paddingVertical: 11,
+                paddingVertical: 8,
                 borderRadius: radius.lg,
                 backgroundColor: active ? t.color : t.color + '18',
                 borderWidth: active ? 0 : 1,
@@ -538,14 +538,16 @@ async function pickImage(fromCamera: boolean, browseFiles: boolean): Promise<str
   return 'data:image/jpeg;base64,' + out.base64;
 }
 
-function ScanTab({ token, onLog, date }: { date: string; token: string | null; onLog: (items: Staged[], photo?: string, source?: string, mealDate?: string) => void }) {
+function ScanTab({ token, onLog, date }: { date: string; token: string | null; onLog: (items: Staged[], photo?: string, source?: string, mealDate?: string, taggedMeal?:string|null, capturedAt?:string|null) => void }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<Staged[]>([]);
   const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
 
-  const [saved,setSaved]=useState<{id:string;day:string;scanned:boolean}[]>([]);
+  const [saved,setSaved]=useState<{id:string;day:string;scanned:boolean;takenLocal:string|null;mealTag:string|null;latitude:number|null;longitude:number|null}[]>([]);
+  const [tag,setTag]=useState<string|null>(null);
+  const [capture,setCapture]=useState<string|null>(null);
   const [photoDay,setPhotoDay]=useState(date);
   const endpoint='https://foodlog.xyz/api/meal-photos';
   async function request(suffix:string,body?:object){
@@ -553,10 +555,11 @@ function ScanTab({ token, onLog, date }: { date: string; token: string | null; o
     const value=await response.json();if(!response.ok)throw new Error(value.error||'Unable to load saved meal photos.');return value;
   }
   async function refresh(){setSaved(await request(''));}
-  useEffect(()=>{setSaved([]);if(token)refresh().catch(e=>setError(e.message));},[token]);
+  useFocusEffect(React.useCallback(()=>{let active=true;if(token)request('').then(v=>{if(active)setSaved(v);}).catch(e=>{if(active)setError(e.message);});else setSaved([]);return ()=>{active=false;};},[token]));
   async function read(id:string,day:string){
     setItems([]);setSummary('');setPhotoDay(day);
     const result=await request('/'+id+'/scan',{});
+    setTag(result.mealTag);setCapture(result.takenLocal ? result.takenLocal+(result.utcOffset||'') : null);
     setPhoto(result.image);setItems(result.items.map((it:ScanItem)=>({...it,_qty:1,_on:1})));setSummary(result.summary||'No food detected.');await refresh();
   }
   async function retry(rows:typeof saved){
@@ -605,30 +608,30 @@ function ScanTab({ token, onLog, date }: { date: string; token: string | null; o
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        {saved.length>0 && <View style={{gap:8,marginBottom:12}}>
-          <Txt f={font.body} size={16} color={C.ink}>Saved meal photos</Txt>
-          {saved.some(x=>!x.scanned) && <Pressable disabled={loading} onPress={()=>retry(saved.filter(x=>!x.scanned))}><Txt color={C.ink}>Scan all unscanned photos</Txt></Pressable>}
-          {saved.map(x=><Pressable key={x.id} disabled={loading} onPress={()=>retry([x])}><Txt color={C.ink}>{x.day} · {x.scanned?'View reading':'Awaiting scan'}</Txt></Pressable>)}
-          {saved.map(x=><Pressable key={'preview'+x.id} disabled={loading} onPress={async()=>{try{const item=await request('/'+x.id);setPhoto(item.image);setPhotoDay(x.day);setItems([]);setSummary('');}catch(e:any){setError(e.message);}}}><Txt color={C.ink}>View photo · {x.day}</Txt></Pressable>)}
+        <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:'/photo-import',params:{date}})}>
+          <LinearGradient colors={['#D6F8E7','#F4FFFA','#E7F4F2']} start={{x:0,y:0}} end={{x:1,y:1}} style={{padding:14,borderRadius:18,borderWidth:1,borderColor:'#ADF0CC',flexDirection:'row',gap:12,alignItems:'center'}}>
+            <View style={{backgroundColor:'#FFFFFFCC',padding:9,borderRadius:13}}><Ionicons name="images" size={23} color={C.brandDark}/></View>
+            <View style={{flex:1}}><Txt f={font.bold} size={17}>Import meal photos</Txt><Txt size={12} color={C.textSub}>Choose several · Sort by camera time</Txt></View>
+            <Ionicons name="chevron-forward" size={18} color={C.brandDark}/>
+          </LinearGradient>
+        </Pressable>
+        {photo && <Image source={{uri:photo}} style={{width:'100%',height:176,borderRadius:14,marginTop:10}} contentFit="contain"/>}
+        <View style={{flexDirection:'row',gap:8,marginTop:10}}>
+          <BigButton icon="camera" label="Take photo" onPress={()=>run(true)} solid/>
+          <BigButton icon="image-outline" label="Gallery" onPress={()=>run(false)}/>
+        </View>
+        {Platform.OS==='android' && <Pressable style={{paddingVertical:10}} onPress={()=>run(false,true)}><Txt size={12} color={C.brandDark}>Browse files instead</Txt></Pressable>}
+        {saved.length>0 && <View style={{gap:6,marginBottom:10}}>
+          <Txt f={font.bold} size={16}>Saved photos · {saved.length}</Txt>
+          {saved.some(x=>!x.scanned) && <Pressable disabled={loading} onPress={()=>retry(saved.filter(x=>!x.scanned))}><Txt color={C.brandDark}>Scan all unscanned photos</Txt></Pressable>}
+          {saved.map(x=><View key={x.id} style={{padding:10,borderRadius:14,backgroundColor:C.white,borderWidth:1,borderColor:C.line,flexDirection:'row',alignItems:'center',gap:8}}>
+            <Pressable accessibilityLabel={'View photo from '+x.day} disabled={loading} style={{padding:8,backgroundColor:C.brandTint,borderRadius:9}} onPress={async()=>{try{const v=await request('/'+x.id);setPhoto(v.image);setPhotoDay(x.day);setItems([]);setSummary('');}catch(e:any){setError(e.message);}}}><Ionicons name="image-outline" size={20} color={C.brandDark}/></Pressable>
+            <View style={{flex:1}}><Txt f={font.bold} size={13}>{x.mealTag||'Meal photo'}</Txt><Txt size={11} color={C.muted}>{x.day} · {x.takenLocal?.slice(11,16)||'Time unknown'}</Txt>
+            {x.latitude!=null && <Txt size={11} color={C.muted}>{x.latitude.toFixed(4)}, {x.longitude?.toFixed(4)}</Txt>}</View>
+            <Pressable style={{padding:8}} disabled={loading} onPress={()=>retry([x])}><Txt f={font.bold} size={12} color={C.brandDark}>{x.scanned?'Reading':'Scan'}</Txt></Pressable>
+          </View>)}
           {photo && Platform.OS==='android' && Number(Platform.Version)>=29 && <Pressable onPress={()=>NativeModules.MealPictures.save(photo).then(()=>Alert.alert('Saved to Pictures/FoodLog')).catch(()=>Alert.alert('Could not save photo'))}><Txt color={C.ink}>Download displayed photo</Txt></Pressable>}
         </View>}
-        {photo ? (
-          <Image source={{ uri: photo }} style={{ width: '100%', height: 200, borderRadius: radius.lg, backgroundColor: C.bgElevated }} contentFit="cover" />
-        ) : (
-          <View style={{ width: '100%', height: 180, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.line, borderStyle: 'dashed', backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Ionicons name="restaurant-outline" size={30} color={C.muted2} />
-            <Txt f={font.bodyMed} size={14} color={C.muted}>
-              Snap or upload your plate 📸
-            </Txt>
-          </View>
-        )}
-
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
-          <BigButton icon="camera" label="Take photo" onPress={() => run(true)} solid />
-          <BigButton icon="image-outline" label="Gallery" onPress={() => run(false)} />
-        </View>
-        {Platform.OS === 'android' && <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }} onPress={() => run(false, true)}><Txt color={C.brand}>Browse files instead</Txt></Pressable>}
-
         {loading && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, justifyContent: 'center' }}>
             <ActivityIndicator color={C.brand} />
@@ -672,7 +675,7 @@ function ScanTab({ token, onLog, date }: { date: string; token: string | null; o
         <LogBar
           label={`Add ${selectedCount} item${selectedCount === 1 ? '' : 's'}`}
           kcal={totals.calories}
-          onPress={() => onLog(items, photo || undefined, 'AI photo scan',photoDay)}
+          onPress={() => onLog(items, photo || undefined, 'AI photo scan',photoDay,tag,capture)}
         />
       )}
     </View>
