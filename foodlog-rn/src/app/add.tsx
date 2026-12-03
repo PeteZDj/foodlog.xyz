@@ -6,6 +6,8 @@
 // Scanned / described items are logged with their photo (base64) or emoji so
 // they sync to the account and show up on the website too.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeModules } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
@@ -13,7 +15,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { FoodRow } from '@/app/(tabs)/foods';
@@ -66,7 +68,7 @@ export default function AddScreen() {
 
   const dayCount = getDay(date).items.filter((it) => it.meal === meal).length;
 
-  const logItems = (items: Staged[], photo?: string, source?: string) => {
+  const logItems = (items: Staged[], photo?: string, source?: string, mealDate = date) => {
     items
       .filter((it) => it._on)
       .forEach((it) => {
@@ -89,7 +91,7 @@ export default function AddScreen() {
           source,
           loggedAt: new Date().toISOString(),
         };
-        addItem(date, entry);
+        addItem(mealDate, entry);
       });
     router.back();
   };
@@ -150,7 +152,7 @@ export default function AddScreen() {
 
       {tab === 'type' && <TypeTab token={token} onLog={logItems} onJump={(t) => setTab(t)} />}
       {tab === 'search' && <SearchTab date={date} meal={meal} />}
-      {tab === 'scan' && <ScanTab token={token} onLog={logItems} />}
+      {tab === 'scan' && <ScanTab date={date} token={token} onLog={logItems} />}
       {tab === 'voice' && <VoiceTab token={token} onLog={logItems} />}
 
       {/* Meal dropdown */}
@@ -518,9 +520,16 @@ async function pickImage(fromCamera: boolean, browseFiles: boolean): Promise<str
   if (fromCamera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
     throw new Error('Allow camera access in Settings, or choose a photo from your gallery.');
   }
+  const olderAndroid = Platform.OS === 'android' && Number(Platform.Version) <= 32;
+  if (!fromCamera && olderAndroid && !browseFiles) {
+    const permission = PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+    if (!(await PermissionsAndroid.check(permission)) && await PermissionsAndroid.request(permission) !== PermissionsAndroid.RESULTS.GRANTED) {
+      throw new Error('Photo access is off. Choose Browse files to select one image, or allow storage access in Android Settings.');
+    }
+  }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
   const result = fromCamera ? await ImagePicker.launchCameraAsync(options)
-    : await ImagePicker.launchImageLibraryAsync({ ...options, legacy: browseFiles });
+    : await ImagePicker.launchImageLibraryAsync({ ...options, legacy: browseFiles || olderAndroid });
   if (result.canceled) return null;
   const asset = result.assets[0];
   const resize = asset.width >= asset.height ? { width: Math.min(asset.width || 1024, 1024) } : { height: Math.min(asset.height || 1024, 1024) };
@@ -529,13 +538,31 @@ async function pickImage(fromCamera: boolean, browseFiles: boolean): Promise<str
   return 'data:image/jpeg;base64,' + out.base64;
 }
 
-function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged[], photo?: string, source?: string) => void }) {
+function ScanTab({ token, onLog, date }: { date: string; token: string | null; onLog: (items: Staged[], photo?: string, source?: string, mealDate?: string) => void }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<Staged[]>([]);
   const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
 
+  const [saved,setSaved]=useState<{id:string;day:string;scanned:boolean}[]>([]);
+  const [photoDay,setPhotoDay]=useState(date);
+  const endpoint='https://foodlog.xyz/api/meal-photos';
+  async function request(suffix:string,body?:object){
+    const response=await fetch(endpoint+suffix,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    const value=await response.json();if(!response.ok)throw new Error(value.error||'Unable to load saved meal photos.');return value;
+  }
+  async function refresh(){setSaved(await request(''));}
+  useEffect(()=>{setSaved([]);if(token)refresh().catch(e=>setError(e.message));},[token]);
+  async function read(id:string,day:string){
+    setItems([]);setSummary('');setPhotoDay(day);
+    const result=await request('/'+id+'/scan',{});
+    setPhoto(result.image);setItems(result.items.map((it:ScanItem)=>({...it,_qty:1,_on:1})));setSummary(result.summary||'No food detected.');await refresh();
+  }
+  async function retry(rows:typeof saved){
+    if(picking.current)return;picking.current=true;setLoading(true);setError('');
+    try {for(const row of rows)await read(row.id,row.day);}catch(e:any){setError(e.message);}finally{setLoading(false);picking.current=false;}
+  }
   const picking = useRef(false);
   const run = async (fromCamera: boolean, browseFiles = false) => {
     if (picking.current) return;
@@ -547,15 +574,13 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
       setPhoto(data);
       setItems([]);
       setSummary('');
+      if(Platform.OS==='android' && Number(Platform.Version)>=29 && await AsyncStorage.getItem('foodlog.gallery.auto')!=='off'){
+        try{await NativeModules.MealPictures.save(data);}catch{Alert.alert('Gallery copy unavailable','FoodLog will still try to upload your photo.');}
+      }
       if (!token) return setError('Please sign in again to scan meals.');
       setLoading(true);
-      const res = await api.scan(token, data);
-      if (!res.items?.length) {
-        setError(res.summary || 'No food detected. Try a clearer photo of the whole plate.');
-      } else {
-        setItems(res.items.map((it) => ({ ...it, _qty: 1, _on: true })));
-        setSummary(res.summary || '');
-      }
+      const uploaded=await request('',{day:date,image:data});await refresh();
+      await read(uploaded.id,date);
     } catch (e: any) {
       setError(e?.message || 'Could not read that photo. Try again.');
     } finally {
@@ -580,6 +605,13 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {saved.length>0 && <View style={{gap:8,marginBottom:12}}>
+          <Txt f={font.body} size={16} color={C.ink}>Saved meal photos</Txt>
+          {saved.some(x=>!x.scanned) && <Pressable disabled={loading} onPress={()=>retry(saved.filter(x=>!x.scanned))}><Txt color={C.ink}>Scan all unscanned photos</Txt></Pressable>}
+          {saved.map(x=><Pressable key={x.id} disabled={loading} onPress={()=>retry([x])}><Txt color={C.ink}>{x.day} · {x.scanned?'View reading':'Awaiting scan'}</Txt></Pressable>)}
+          {saved.map(x=><Pressable key={'preview'+x.id} disabled={loading} onPress={async()=>{try{const item=await request('/'+x.id);setPhoto(item.image);setPhotoDay(x.day);setItems([]);setSummary('');}catch(e:any){setError(e.message);}}}><Txt color={C.ink}>View photo · {x.day}</Txt></Pressable>)}
+          {photo && Platform.OS==='android' && Number(Platform.Version)>=29 && <Pressable onPress={()=>NativeModules.MealPictures.save(photo).then(()=>Alert.alert('Saved to Pictures/FoodLog')).catch(()=>Alert.alert('Could not save photo'))}><Txt color={C.ink}>Download displayed photo</Txt></Pressable>}
+        </View>}
         {photo ? (
           <Image source={{ uri: photo }} style={{ width: '100%', height: 200, borderRadius: radius.lg, backgroundColor: C.bgElevated }} contentFit="cover" />
         ) : (
@@ -640,7 +672,7 @@ function ScanTab({ token, onLog }: { token: string | null; onLog: (items: Staged
         <LogBar
           label={`Add ${selectedCount} item${selectedCount === 1 ? '' : 's'}`}
           kcal={totals.calories}
-          onPress={() => onLog(items, photo || undefined, 'AI photo scan')}
+          onPress={() => onLog(items, photo || undefined, 'AI photo scan',photoDay)}
         />
       )}
     </View>

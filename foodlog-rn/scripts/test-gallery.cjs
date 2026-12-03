@@ -11,7 +11,7 @@ const script = ts.transpile(picker.getText(file), {target: ts.ScriptTarget.ES202
 test('gallery and Files need only the selected image grant', async () => {
   const calls = [];
   const pick = vm.runInNewContext(script + ';pickImage', {
-    ImagePicker: { launchImageLibraryAsync: async opts => {
+    Platform:{OS:'android',Version:35},ImagePicker: { launchImageLibraryAsync: async opts => {
       calls.push(opts.legacy);
       return {canceled:false,assets:[{uri:'content://selected',width:800,height:1600}]};
     } },
@@ -25,9 +25,19 @@ test('gallery and Files need only the selected image grant', async () => {
   assert.deepEqual(calls,[false,true]);
 });
 test('cancel is quiet and camera denial gives an actionable message', async () => {
-  const pick = vm.runInNewContext(script+';pickImage',{ImagePicker:{
+  const pick = vm.runInNewContext(script+';pickImage',{Platform:{OS:'android',Version:35},ImagePicker:{
     launchImageLibraryAsync:async()=>({canceled:true}), requestCameraPermissionsAsync:async()=>({granted:false}),
   }});
   assert.equal(await pick(false,false),null);
   await assert.rejects(pick(true,false),/Allow camera/);
+});
+
+test('Android 10 requests gallery access and the Files fallback works after denial',async()=>{
+  let granted=false,asked=0;
+  const pick=vm.runInNewContext(script+';pickImage',{Platform:{OS:'android',Version:29},PermissionsAndroid:{
+    PERMISSIONS:{READ_EXTERNAL_STORAGE:'storage'},RESULTS:{GRANTED:'granted'},check:async()=>false,request:async()=>{asked++;return granted?'granted':'denied';}
+  },ImagePicker:{launchImageLibraryAsync:async(opts)=>{assert.equal(opts.legacy,true);return {canceled:true};}}});
+  await assert.rejects(pick(false,false),/Browse files/);
+  assert.equal(await pick(false,true),null);assert.equal(asked,1);
+  granted=true;assert.equal(await pick(false,false),null);assert.equal(asked,2);
 });

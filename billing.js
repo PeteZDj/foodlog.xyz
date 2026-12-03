@@ -68,6 +68,16 @@ export const PLANS = [
  * default, and a Kenyan charged in USD is a worse failure than the reverse.
  */
 export const HOME_COUNTRY = 'KE';
+async function initializeMpesa(email, price, reference, baseUrl) {
+  const response = await fetch('https://api.paystack.co/transaction/initialize', {
+    method:'POST',signal:AbortSignal.timeout(20000),
+    headers:{Authorization:'Bearer '+process.env.PAYSTACK_SECRET_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({email,amount:paystack.toSubunits(price),currency:'KES',channels:['mobile_money'],reference,callback_url:baseUrl+'/api/billing/return'})
+  });
+  const result=await response.json();
+  if(!response.ok || !result.status || !result.data?.authorization_url) throw new Error(result.message || 'M-Pesa initialization failed');
+  return result.data;
+}
 export const HOME_CURRENCY = 'KES';
 export const AWAY_CURRENCY = 'USD';
 
@@ -93,6 +103,12 @@ export function findPlan(idOrSku) {
 }
 
 export async function initBillingDb(q) {
+  await q("ALTER TABLE users ADD COLUMN IF NOT EXISTS lifetime_premium BOOLEAN NOT NULL DEFAULT false");
+  await q(`CREATE TABLE IF NOT EXISTS foodlog_photos (
+    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day DATE NOT NULL, image TEXT NOT NULL, result JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(user_id,day,id))`);
+  await q("CREATE INDEX IF NOT EXISTS foodlog_photos_owner_day ON foodlog_photos(user_id,day)");
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS scan_credits INT NOT NULL DEFAULT ${FREE_SCANS_ON_SIGNUP}`);
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS credits_expire_at TIMESTAMPTZ`);
 
@@ -131,6 +147,7 @@ export async function initBillingDb(q) {
 /** Credits a user can actually spend right now - expired passes do not count. */
 export function usableCredits(user) {
   if (!user) return 0;
+  if (user.lifetime_premium) return -1;
   const credits = Number(user.scan_credits ?? 0);
   if (credits <= 0) return 0;
 
@@ -147,6 +164,7 @@ export function usableCredits(user) {
  * Returns the new balance, or null if there was nothing to spend.
  */
 export async function spendScanCredit(q, userId) {
+  if ((await q("SELECT lifetime_premium FROM users WHERE id=$1",[userId])).rows[0]?.lifetime_premium) return -1;
   const { rows } = await q(
     `UPDATE users
         SET scan_credits = scan_credits - 1
@@ -178,35 +196,18 @@ export async function spendScanCredit(q, userId) {
  * the loser sees no rows and stops.
  */
 export async function creditPayment(q, payment) {
-  const claimed = await q(
-    `UPDATE foodlog_payments
-        SET status = 'completed', completed_at = NOW()
-      WHERE id = $1 AND status <> 'completed'
-      RETURNING *`,
-    [payment.id]
-  );
-
-  if (!claimed.rows.length) return { credited: false };
-
-  const row = claimed.rows[0];
-
-  // Buying a pass tops up the scans and restarts the validity window.
-  const { rows } = await q(
-    `UPDATE users
-        SET scan_credits = scan_credits + $2,
-            credits_expire_at = NOW() + ($3 || ' days')::interval
-      WHERE id = $1
-      RETURNING scan_credits`,
-    [row.user_id, row.scans, String(row.days)]
-  );
-
-  const balance = rows[0]?.scan_credits ?? 0;
-
-  await q(
-    `INSERT INTO foodlog_credit_events (user_id, delta, reason, payment_id, balance_after)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [row.user_id, row.scans, `pass:${row.plan_id}`, row.id, balance]
-  );
+  const {rows}=await q(`WITH claimed AS (
+    UPDATE foodlog_payments SET status='completed',completed_at=now()
+    WHERE id=$1 AND status<>'completed' RETURNING *
+  ), credited AS (
+    UPDATE users u SET scan_credits=u.scan_credits+c.scans,credits_expire_at=now()+c.days*interval '1 day'
+    FROM claimed c WHERE u.id=c.user_id RETURNING u.id,u.scan_credits
+  ), ledger AS (
+    INSERT INTO foodlog_credit_events(user_id,delta,reason,payment_id,balance_after)
+    SELECT c.user_id,c.scans,'pass:'||c.plan_id,c.id,u.scan_credits FROM claimed c JOIN credited u ON u.id=c.user_id
+  ) SELECT c.*,u.scan_credits AS balance FROM claimed c JOIN credited u ON u.id=c.user_id`,[payment.id]);
+  if(!rows.length)return {credited:false};
+  const row=rows[0],balance=row.balance;
 
   // Credit whoever referred this customer. Keyed on the payment reference, so
   // the webhook and the browser redirect cannot pay the referrer twice.
@@ -284,7 +285,8 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
 
     res.json({
       scans_left: usableCredits(user),
-      expires_at: user.credits_expire_at,
+      lifetime_premium: user.lifetime_premium,
+      expires_at: user.lifetime_premium ? null : user.credits_expire_at,
       currency: currencyForRequest(req),
       payments: rows,
     });
@@ -308,7 +310,8 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
       return res.status(400).json({ error: 'Add an email address to your account before buying a pass.' });
     }
 
-    const currency = currencyForRequest(req);
+    const mpesa = req.body?.method === "mpesa";
+    const currency = mpesa ? "KES" : currencyForRequest(req);
     const price = priceFor(plan, currency);
     const reference = paystack.newReference('fl');
 
@@ -322,12 +325,12 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
     const payment = rows[0];
 
     try {
-      const data = await paystack.initializeTransaction({
+      const data = mpesa ? await initializeMpesa(user.email,price,reference,baseUrl) : await paystack.initializeTransaction({
         email: user.email,
         amount: price,
         currency,
         reference,
-        callbackUrl: `${baseUrl}/billing/done`,
+        callbackUrl: `${baseUrl}/api/billing/return`,
         metadata: { user_id: user.id, payment_id: payment.id, plan: plan.id },
       });
 
@@ -339,12 +342,26 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
         scans: plan.scans,
       });
     } catch (err) {
-      await q(`UPDATE foodlog_payments SET status = 'failed' WHERE id = $1`, [payment.id]);
+      await q(`UPDATE foodlog_payments SET status = 'failed' WHERE id = $1 AND status <> 'completed'`, [payment.id]);
       console.error('[billing] paystack initialize failed', err.message);
       res.status(502).json({ error: `Could not start the payment: ${err.message}` });
     }
   }));
 
+  app.get('/api/billing/return',wrap(async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    const reference=String(req.query.reference||'');
+    if(!/^[a-zA-Z0-9_.-]{6,160}$/.test(reference))return res.status(400).send('Invalid payment reference.');
+    const payment=(await q('SELECT * FROM foodlog_payments WHERE reference=$1',[reference])).rows[0];
+    if(!payment)return res.sendStatus(404);
+    if(payment.status!=='completed'){
+      const data=await paystack.verifyTransaction(reference);
+      if(data.reference!==reference || data.currency!==payment.currency || !paystack.isPaidInFull(data,Number(payment.amount)))
+        return res.send('Payment is awaiting confirmation. Return to FoodLog after completing the M-Pesa prompt.');
+      await creditPayment(q,payment);
+    }
+    res.send('Payment confirmed. Open FoodLog and choose Scan all unscanned photos to review your saved meals.');
+  }));
   /** Confirm a payment when the browser returns from Paystack. */
   app.get('/api/billing/verify/:reference', wrap(async (req, res) => {
     const user = await getSessionUser(req);
@@ -376,8 +393,8 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
 
     // Never trust the redirect - only Paystack's own verdict, and only if the
     // amount matches what we recorded when the payment was created.
-    if (!paystack.isPaidInFull(data, Number(payment.amount))) {
-      await q(`UPDATE foodlog_payments SET status = 'failed' WHERE id = $1`, [payment.id]);
+    if (data.currency !== payment.currency || !paystack.isPaidInFull(data, Number(payment.amount))) {
+      await q(`UPDATE foodlog_payments SET status = 'failed' WHERE id = $1 AND status <> 'completed'`, [payment.id]);
       return res.status(400).json({
         error: data?.gateway_response || 'The payment was not completed.',
       });
@@ -419,7 +436,7 @@ export function mountBilling(app, { q, wrap, getSessionUser, baseUrl }) {
 
       if (!payment) {
         console.warn('[billing] webhook for unknown reference', reference);
-      } else if (!paystack.isPaidInFull(event.data, Number(payment.amount))) {
+      } else if (event.data.currency !== payment.currency || !paystack.isPaidInFull(event.data, Number(payment.amount))) {
         console.error('[billing] webhook amount mismatch on', reference, '- not crediting');
       } else {
         await creditPayment(q, payment);

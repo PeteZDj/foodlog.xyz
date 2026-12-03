@@ -183,7 +183,7 @@
           '<li class="dim">Unlimited manual entries</li>' +
         '</ul>' +
         '<a class="pr-cta ' + (p.recommended ? 'solid' : 'ghost') + '" ' + (data.payments_available ? 'href="#checkout" data-plan="' + p.id + '">Choose pass' : 'aria-disabled="true">Checkout unavailable') + '</a>' +
-      '</div>';
+      (data.payments_available ? '<a class="pr-cta ghost" href="#checkout" data-method="mpesa" data-plan="'+p.id+'">Pay with M-Pesa · KSh '+p.prices.KES+'</a>' : '') + '</div>';
   }).join('');
   let busy = false;
   plansEl.addEventListener('click', async event => {
@@ -195,7 +195,7 @@
     try {
       const token = JSON.parse(localStorage.getItem('foodlog_session') || '{}')?.token;
       if (!token) { noticeEl.innerHTML = '<a href="/app">Sign in to FoodLog</a>, then return here to choose your pass.'; noticeEl.scrollIntoView(); return; }
-      const response = await fetch('/api/billing/checkout', { method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body: JSON.stringify({plan_id:link.dataset.plan}) });
+      const response = await fetch('/api/billing/checkout', { method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body: JSON.stringify({plan_id:link.dataset.plan,method:link.dataset.method}) });
       const result = await response.json();
       if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in to FoodLog again.' : result.error || 'Checkout unavailable.');
       const url = new URL(result.authorization_url);

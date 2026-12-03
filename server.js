@@ -108,7 +108,7 @@ function publicUser(u) {
     email: u.email,
     name: u.name,
     avatar: u.avatar,
-    scan_credits: usableCredits(u),
+    scan_credits: usableCredits(u), lifetime_premium: u.lifetime_premium,
   };
 }
 
@@ -287,8 +287,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.6.3',
-    versionCode: 10,
+    versionName: '1.6.4',
+    versionCode: 11,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -492,6 +492,9 @@ const SCAN_SCHEMA = {
 app.post('/api/scan', wrap(async (req, res) => {
   const user = await getSessionUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
+  return recognize(req,res,user,q);
+}));
+async function recognize(req,res,user,q) {
   if (!GEMINI_API_KEY) return res.status(503).json({ error: 'Food scanning is not configured on the server.' });
 
   // Photo analysis is the metered feature - it is what costs money to serve.
@@ -507,6 +510,7 @@ app.post('/api/scan', wrap(async (req, res) => {
     });
   }
   const refundScan = async (why) => {
+    if (remaining === -1) return;
     await q(
       `UPDATE users SET scan_credits = scan_credits + 1 WHERE id = $1`, [user.id]
     );
@@ -595,6 +599,39 @@ app.post('/api/scan', wrap(async (req, res) => {
     summary: String(parsed.summary || '').slice(0, 240),
     scans_left: remaining
   });
+}
+
+app.post('/api/meal-photos',wrap(async(req,res)=>{
+  const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
+  const {day,image}=req.body||{};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||typeof image!=='string'||image.length>1500000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(image))return res.status(400).json({error:'Choose a valid date and compressed JPEG.'});
+  const result=await q(`INSERT INTO foodlog_photos(user_id,day,image) VALUES($1,$2,$3) RETURNING id`,[user.id,day,image]);res.json(result.rows[0]);
+}));
+app.get('/api/meal-photos',wrap(async(req,res)=>{
+  const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
+  res.json((await q("SELECT id,day::text,result IS NOT NULL AS scanned FROM foodlog_photos WHERE user_id=$1 ORDER BY day DESC,created_at DESC",[user.id])).rows);
+}));
+app.get('/api/meal-photos/:id',wrap(async(req,res)=>{
+  const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
+  const row=(await q("SELECT image,day::text FROM foodlog_photos WHERE user_id=$1 AND id=$2",[user.id,req.params.id])).rows[0];
+  if(!row)return res.sendStatus(404);res.set('Cache-Control','private, no-store').json(row);
+}));
+app.post('/api/meal-photos/:id/scan',wrap(async(req,res)=>{
+  const user=await getSessionUser(req);if(!user)return res.sendStatus(401);
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const row=(await client.query('SELECT * FROM foodlog_photos WHERE id=$1 AND user_id=$2 FOR UPDATE',[req.params.id,user.id])).rows[0];
+    if(!row){await client.query('ROLLBACK');return res.sendStatus(404);}
+    let result=row.result,status=200;
+    if(!result){
+      const output={status(n){status=n;return this;},json(body){result=body;}};
+      await recognize({body:{image:row.image}},output,user,client.query.bind(client));
+      if(status!==200){await client.query('ROLLBACK');return res.status(status).json(result);}
+      await client.query('UPDATE foodlog_photos SET result=$1 WHERE id=$2',[result,row.id]);
+    }
+    await client.query('COMMIT');res.json({...result,image:row.image});
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }));
 
 // POST /api/parse — turn a free-text meal description into structured, logged foods

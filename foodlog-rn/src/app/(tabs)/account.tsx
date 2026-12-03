@@ -1,3 +1,4 @@
+import GalleryPrefs from '@react-native-async-storage/async-storage';
 import { fetchLatest, getInstalledVersionCode, downloadAndInstall } from '@/lib/updater';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -8,6 +9,7 @@ import {
   Alert,
   Linking,
   Modal,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -42,7 +44,7 @@ import { C, font, radius } from '@/theme';
 import { initials, num, round1 } from '@/util';
 import { Txt } from '@/ui';
 
-const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.3';
+const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.6.4';
 const IOS_URL = 'https://foodlog.xyz/ios';
 const isIOS = Platform.OS === 'ios';
 
@@ -61,10 +63,25 @@ export default function AccountScreen() {
     syncing,
     syncStatus,
   } = useFoodlog();
+  const [autoSave,setAutoSave]=useState(true);
+  useEffect(()=>{GalleryPrefs.getItem("foodlog.gallery.auto").then(v=>setAutoSave(v!=="off"));},[]);
   const avatar = profile.photo || user?.avatar;
 
   // Scan passes & StoreKit 2 / Apple Pay / Google Play Billing / Google Pay state
   const [scansLeft, setScansLeft] = useState<number>(user?.scan_credits ?? 5);
+  const payMpesa = () => Alert.alert('Pay with M-Pesa', 'Choose a one-time scan pass.', [
+    ...DEFAULT_SCAN_PASSES.map((pass, index) => ({
+      text: ['15 scans · KSh 20','300 scans · KSh 150','600 scans · KSh 249'][index],
+      onPress: async () => {
+        try {
+          const response = await fetch('https://foodlog.xyz/api/billing/checkout', {method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({plan_id:['day','month','season'][index],method:'mpesa'})});
+          const result=await response.json();
+          if(!response.ok || !/^https:\/\/checkout\.paystack\.com\//.test(result.authorization_url))throw new Error(result.error || 'Checkout unavailable');
+          await Linking.openURL(result.authorization_url);
+        }catch(error){Alert.alert('M-Pesa checkout',error instanceof Error?error.message:'Please try again.');}
+      }
+    }))
+  ],{cancelable:true});
   const [passModalOpen, setPassModalOpen] = useState(false);
   const [selectedPass, setSelectedPass] = useState<PlayScanPassProduct>(DEFAULT_SCAN_PASSES[1]);
   const [purchasingPass, setPurchasingPass] = useState(false);
@@ -84,11 +101,14 @@ export default function AccountScreen() {
 
   useEffect(() => {
     if (!token) return;
-    fetchBillingStatus(token).then((status) => {
+    const refresh = () => fetchBillingStatus(token).then((status) => {
       if (status && typeof status.scans_left === 'number') {
         setScansLeft(status.scans_left);
       }
     });
+    refresh();
+    const listener=AppState.addEventListener("change",state=>{if(state==="active")refresh();});
+    return ()=>listener.remove();
   }, [token]);
 
   const keys = loggedDayKeys();
@@ -318,7 +338,7 @@ export default function AccountScreen() {
           <View style={{ flexDirection: 'row', marginTop: 20, gap: 10 }}>
             <HeaderStat value={String(keys.length)} label="Days logged" />
             <HeaderStat value={num(avg)} label="Avg kcal" />
-            <HeaderStat value={String(scansLeft)} label="AI Scans Left" />
+            <HeaderStat value={scansLeft === -1 ? 'Unlimited' : String(scansLeft)} label="AI Scans Left" />
           </View>
         </View>
 
@@ -331,7 +351,7 @@ export default function AccountScreen() {
                   AI PHOTO SCAN PASSES
                 </Txt>
                 <Txt f={font.bodyBold} size={15} color={C.ink} style={{ marginTop: 4 }}>
-                  {scansLeft} photo scans available
+                  {scansLeft === -1 ? 'Unlimited' : scansLeft} photo scans available
                 </Txt>
                 <Txt f={font.body} size={12.5} color={C.muted} style={{ marginTop: 2 }}>
                   Manual logging is always free. View scan passes and pricing for your account.
@@ -339,7 +359,7 @@ export default function AccountScreen() {
               </View>
               <View style={{ backgroundColor: C.ink, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center' }}>
                 <Txt f={font.black} size={20} color={C.white}>
-                  {scansLeft}
+                  {scansLeft === -1 ? 'Unlimited' : scansLeft}
                 </Txt>
                 <Txt f={font.mono} size={9.5} color="#B9B9B4">
                   SCANS
@@ -347,7 +367,7 @@ export default function AccountScreen() {
               </View>
             </View>
             <Pressable
-              onPress={() => isIOS ? setPassModalOpen(true) : Linking.openURL('https://foodlog.xyz/pricing')}
+              onPress={() => isIOS ? setPassModalOpen(true) : payMpesa()}
               style={{
                 marginTop: 14,
                 height: 46,
@@ -362,7 +382,7 @@ export default function AccountScreen() {
               <Txt f={font.bodyBold} size={13.5} color={C.white}>
                 {isIOS
                   ? 'Buy Scan Pass (App Store / Apple Pay)'
-                  : 'View scan passes on foodlog.xyz'}
+                  : 'Pay with M-Pesa'}
               </Txt>
             </Pressable>
           </View>
@@ -390,7 +410,7 @@ export default function AccountScreen() {
             <LinkRow icon="options-outline" label="Adjust goals" onPress={() => router.push('/goals')} />
             <LinkRow icon="add-circle-outline" label="Create custom food" onPress={() => router.push('/custom-food')} />
             <LinkRow icon="logo-apple" label="iPhone App & iOS Install Guide" onPress={() => Linking.openURL(IOS_URL)} />
-            <LinkRow icon="download-outline" label="Get the Android app (v1.6.3)" onPress={() => Linking.openURL(APK_URL)} last />
+            <LinkRow icon="download-outline" label="Get the Android app (v1.6.4)" onPress={() => Linking.openURL(APK_URL)} last />
           </View>
 
           {/* Mobile Store Services & Notifications */}
@@ -402,6 +422,7 @@ export default function AccountScreen() {
                   : 'ANDROID APP'}
               </Txt>
             </View>
+              {Platform.OS==='android' && Number(Platform.Version)>=29 && <View><Txt color={C.ink}>Save meal photos to Pictures/FoodLog</Txt><Switch value={autoSave} onValueChange={v=>{setAutoSave(v);GalleryPrefs.setItem("foodlog.gallery.auto",v?"on":"off");}}/></View>}
             {isIOS && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line2 }}>
               <Ionicons name="notifications-outline" size={19} color={C.ink} />
               <View style={{ flex: 1, marginLeft: 12 }}>

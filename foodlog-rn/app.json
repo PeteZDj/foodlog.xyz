@@ -2,7 +2,7 @@
   "expo": {
     "name": "Foodlog",
     "slug": "foodlog",
-    "version": "1.6.3",
+    "version": "1.6.4",
     "orientation": "portrait",
     "scheme": "foodlog",
     "userInterfaceStyle": "light",
@@ -79,13 +79,14 @@
     },
     "android": {
       "package": "xyz.foodlog.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0D10"
       },
       "permissions": [
         "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.INTERNET",
         "android.permission.POST_NOTIFICATIONS",
         "com.android.vending.BILLING"
@@ -93,7 +94,6 @@
       "blockedPermissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.RECORD_AUDIO"
       ],
