@@ -10,7 +10,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class MealPicturesPackage : ReactPackage {
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
-    override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(MealPictures(context))
+    override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(MealPictures(context), FoodlogUpdater(context))
 }
 class MealPictures(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     override fun getName() = "MealPictures"

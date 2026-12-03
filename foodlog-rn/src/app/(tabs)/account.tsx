@@ -1,5 +1,5 @@
 import GalleryPrefs from '@react-native-async-storage/async-storage';
-import { fetchLatest, getInstalledVersionCode, downloadAndInstall } from '@/lib/updater';
+import { fetchLatest, getInstalledVersionCode, downloadAndInstall, usesWebsiteUpdates } from '@/lib/updater';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -44,7 +44,7 @@ import { C, font, radius } from '@/theme';
 import { initials, num, round1 } from '@/util';
 import { Txt } from '@/ui';
 
-const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.7.0';
+const APK_URL = 'https://foodlog.xyz/downloads/foodlog-android.apk?v=1.8.0';
 const IOS_URL = 'https://foodlog.xyz/ios';
 const isIOS = Platform.OS === 'ios';
 
@@ -227,9 +227,11 @@ export default function AccountScreen() {
   };
 
   const handleCheckUpdates = async () => {
+    if (checkingUpdate) return;
     setCheckingUpdate(true);
     try {
       if (!isIOS) {
+        if (!usesWebsiteUpdates) { await openPlayStoreListing(); return; }
         const latest = await fetchLatest();
         if (!latest) throw new Error('Update check unavailable');
         if (latest.versionCode <= getInstalledVersionCode()) {
@@ -238,7 +240,7 @@ export default function AccountScreen() {
         }
         Alert.alert('FoodLog ' + latest.versionName, latest.notes, [
           { text: 'Later', style: 'cancel' },
-          { text: 'Download update', onPress: () => downloadAndInstall(latest.apkUrl).catch(() => Alert.alert('Download failed', 'Please try again.')) },
+          { text: 'Download update', onPress: async () => { setCheckingUpdate(true); try { await downloadAndInstall(latest); } catch (e:any) { Alert.alert('Update unavailable', e.message); } finally { setCheckingUpdate(false); } } },
         ]);
         return;
       }
@@ -410,7 +412,7 @@ export default function AccountScreen() {
             <LinkRow icon="options-outline" label="Adjust goals" onPress={() => router.push('/goals')} />
             <LinkRow icon="add-circle-outline" label="Create custom food" onPress={() => router.push('/custom-food')} />
             <LinkRow icon="logo-apple" label="iPhone App & iOS Install Guide" onPress={() => Linking.openURL(IOS_URL)} />
-            <LinkRow icon="download-outline" label="Get the Android app (v1.7.0)" onPress={() => Linking.openURL(APK_URL)} last />
+            <LinkRow icon="download-outline" label="Get the Android app (v1.8.0)" onPress={() => Linking.openURL(APK_URL)} last />
           </View>
 
           {/* Mobile Store Services & Notifications */}
@@ -437,7 +439,7 @@ export default function AccountScreen() {
             </View>}
             <LinkRow
               icon="cloud-download-outline"
-              label={checkingUpdate ? 'Checking for updates…' : `Check for Updates (v${APP_VERSION_NAME})`}
+              label={checkingUpdate ? 'Checking or downloading update…' : `Check for Updates (v${APP_VERSION_NAME})`}
               onPress={handleCheckUpdates}
             />
             {isIOS && <><LinkRow

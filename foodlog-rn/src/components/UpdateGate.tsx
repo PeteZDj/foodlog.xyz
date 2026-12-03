@@ -39,7 +39,7 @@ export function UpdateGate() {
   const appState = useRef(AppState.currentState);
 
   const run = useCallback(async () => {
-    if (checking.current || phase === 'downloading') return;
+    if (checking.current || phase !== 'idle') return;
     checking.current = true;
     try {
       const update = await checkForUpdate();
@@ -72,7 +72,7 @@ export function UpdateGate() {
     setPhase('downloading');
     setError(null);
     try {
-      await downloadAndInstall(info.apkUrl);
+      await downloadAndInstall(info);
       setPhase('available');
     } catch (e: any) {
       setError(e?.message ? String(e.message) : 'Update failed. Please try again.');
@@ -94,7 +94,7 @@ export function UpdateGate() {
   const downloading = phase === 'downloading';
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={info.mandatory ? undefined : onLater}>
+    <Modal visible transparent animationType="fade" onRequestClose={info.mandatory || downloading ? () => {} : onLater}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={[styles.iconWrap, { backgroundColor: ACCENT + '22' }]}>
@@ -109,7 +109,7 @@ export function UpdateGate() {
 
           {!!info.notes && <Text style={styles.notes}>{info.notes}</Text>}
 
-          <Text style={styles.notes}>Download the signed APK from foodlog.xyz, then open it and tap Update.</Text>
+          <Text style={styles.notes}>FoodLog downloads and verifies the update. When Android opens the installer, tap Update.</Text>
 
           {phase === 'error' && !!error && <Text style={styles.error}>{error}</Text>}
 

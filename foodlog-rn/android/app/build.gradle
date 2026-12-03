@@ -45,10 +45,15 @@ android {
         applicationId 'xyz.foodlog.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 12
-        versionName "1.7.0"
+        versionCode 13
+        versionName "1.8.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+    }
+    flavorDimensions += 'distribution'
+    productFlavors {
+        website { dimension 'distribution' }
+        play { dimension 'distribution' }
     }
     signingConfigs {
         debug {

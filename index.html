@@ -30,6 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="/diary-details.css?v=1">
 
     <link rel="canonical" href="https://foodlog.xyz/">
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://foodlog.xyz/#website","url":"https://foodlog.xyz/","name":"FoodLog","description":"FoodLog is Africa"},{"@type":"Organization","@id":"https://foodlog.xyz/#owner","name":"FoodLog","url":"https://foodlog.xyz/"}]}</script>
@@ -52,7 +53,7 @@
       </div>
       <div class="lp-nav-cta">
         <span class="lp-flag" id="lpFlag" hidden><img alt="" width="22" height="16"><span></span></span>
-        <a class="lp-android" href="/downloads/foodlog-1.7.0.apk" download>Android app</a>
+        <a class="lp-android" href="/downloads/foodlog-1.8.0.apk" download>Android app</a>
         <div class="lp-auth-actions" id="lpAuthActions">
           <button class="button button-primary lp-authbtn" id="lpAuthBtn" type="button">Sign in / Sign up</button>
         </div>
@@ -300,7 +301,7 @@
         <details class="lp-faq-item"><summary>Does it really know African foods?</summary><p>Yes — that's the whole point. The scanner and the built-in library are tuned for East, West and Southern African dishes like ugali, jollof, injera, matoke, pilau, githeri, suya and many more.</p></details>
         <details class="lp-faq-item"><summary>How accurate are the estimates?</summary><p>Photo estimates are a fast, honest starting point, not a lab measurement. Every scanned item is fully editable, and you can fine-tune servings or swap in exact foods anytime.</p></details>
         <details class="lp-faq-item"><summary>Is my data private?</summary><p>Your food data is yours. It's stored on your device and synced to your account — never sold, and there are no ads.</p></details>
-        <details class="lp-faq-item"><summary>Is there a mobile app?</summary><p>Yes, there's a native Android app. <a href="/downloads/foodlog-1.7.0.apk" download>Download the APK</a> and log on the go — the website works great on mobile too.</p></details>
+        <details class="lp-faq-item"><summary>Is there a mobile app?</summary><p>Yes, there's a native Android app. <a href="/downloads/foodlog-1.8.0.apk" download>Download the APK</a> and log on the go — the website works great on mobile too.</p></details>
       </div>
     </section>
 
@@ -309,7 +310,7 @@
       <p>Scan your next meal and see your nutrition come into focus — clear, private, and built for African food.</p>
       <div class="lp-final-actions">
         <button class="button button-primary lp-cta" data-enter-app>Open my log</button>
-        <a class="lp-cta-ghost light" href="/downloads/foodlog-1.7.0.apk" download>Get the Android app <span>↓</span></a>
+        <a class="lp-cta-ghost light" href="/downloads/foodlog-1.8.0.apk" download>Get the Android app <span>↓</span></a>
       </div>
     </section>
 
@@ -339,7 +340,7 @@
           <div class="lp-footer-col">
             <h4>Get the app</h4>
             <a href="/ios">iPhone App &amp; iOS (.ipa)</a>
-            <a href="/downloads/foodlog-1.7.0.apk" download>Android APK (v1.7.0)</a>
+            <a href="/downloads/foodlog-1.8.0.apk" download>Android APK (v1.8.0)</a>
             <a href="/downloads/foodlog.aab" download>Google Play Bundle (.aab)</a>
             <button data-enter-app>Open on web</button>
             <a href="#faq">FAQ</a>
@@ -559,7 +560,7 @@
       <section class="view active" id="todayView">
         <div class="page-heading">
           <div>
-            <p class="eyebrow">Daily log <span id="completionBadge">On track</span></p>
+            <p class="eyebrow">Daily log <button type="button" id="completionBadge" data-diary-detail="calories">On track</button> <button type="button" class="facts-stamp" data-diary-detail="facts" aria-label="Open daily Nutrition Facts">Nutrition Facts</button></p>
             <h1 id="greeting">Good afternoon.</h1>
             <p>Here is how your nutrition is shaping up today.</p>
           </div>
@@ -579,13 +580,13 @@
             <div class="card-heading">
               <div>
                 <p class="card-kicker">Energy</p>
-                <h2>Daily calories</h2>
+                <h2><button class="detail-heading" data-diary-detail="calories">Daily energy ›</button></h2>
               </div>
               <button class="more-button" data-view="settings" aria-label="Edit calorie goal">
                 <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
               </button>
             </div>
-            <div class="calorie-content">
+            <div class="calorie-content" role="button" tabindex="0" data-diary-detail="calories" aria-label="View energy and meal breakdown">
               <div class="calorie-ring" id="calorieRing">
                 <div class="ring-inner">
                   <strong id="caloriesRemaining">0</strong>
@@ -607,6 +608,7 @@
                 </div>
               </div>
             </div>
+            <div id="energyByMeal" class="energy-meals"></div>
           </article>
 
           <article class="macro-card">
@@ -618,28 +620,28 @@
               <span class="live-dot">Live</span>
             </div>
             <div class="macro-list">
-              <div class="macro-row" data-macro="protein">
+              <div class="macro-row" role="button" tabindex="0" data-diary-detail="protein" data-macro="protein">
                 <div class="macro-meta">
                   <span><i class="macro-symbol protein"></i>Protein</span>
                   <strong><b id="proteinValue">0</b> / <span id="proteinGoal">150</span>g</strong>
                 </div>
                 <div class="progress-track"><i id="proteinBar"></i></div>
               </div>
-              <div class="macro-row" data-macro="carbs">
+              <div class="macro-row" role="button" tabindex="0" data-diary-detail="carbs" data-macro="carbs">
                 <div class="macro-meta">
                   <span><i class="macro-symbol carbs"></i>Carbohydrates</span>
                   <strong><b id="carbsValue">0</b> / <span id="carbsGoal">240</span>g</strong>
                 </div>
                 <div class="progress-track"><i id="carbsBar"></i></div>
               </div>
-              <div class="macro-row" data-macro="fat">
+              <div class="macro-row" role="button" tabindex="0" data-diary-detail="fat" data-macro="fat">
                 <div class="macro-meta">
                   <span><i class="macro-symbol fat"></i>Fat</span>
                   <strong><b id="fatValue">0</b> / <span id="fatGoal">70</span>g</strong>
                 </div>
                 <div class="progress-track"><i id="fatBar"></i></div>
               </div>
-              <div class="macro-row" data-macro="fiber">
+              <div class="macro-row" role="button" tabindex="0" data-diary-detail="fiber" data-macro="fiber">
                 <div class="macro-meta">
                   <span><i class="macro-symbol fiber"></i>Fiber</span>
                   <strong><b id="fiberValue">0</b> / <span id="fiberGoal">30</span>g</strong>
@@ -649,7 +651,7 @@
             </div>
           </article>
 
-          <article class="score-card">
+          <article class="score-card" role="button" tabindex="0" data-diary-detail="score">
             <div class="card-heading">
               <div>
                 <p class="card-kicker">Daily score</p>
@@ -975,12 +977,16 @@
     </main>
   </div>
 
+  <dialog id="diaryDetail" aria-labelledby="diaryDetailTitle">
+    <header><div><small id="detailDate"></small><h2 id="diaryDetailTitle"></h2></div><form method="dialog"><button aria-label="Close details">×</button></form></header>
+    <div id="detailBody"></div>
+  </dialog>
   <div class="modal-backdrop" id="foodModal" aria-hidden="true">
     <div class="modal food-modal" role="dialog" aria-modal="true" aria-labelledby="foodModalTitle">
       <div class="modal-header">
         <div>
-          <p class="eyebrow">Add to your log</p>
-          <h2 id="foodModalTitle">Search the food database</h2>
+          <div class="entry-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>foodlog</div>
+          <h2 id="foodModalTitle">Add food</h2><p id="entryMealSummary"></p>
         </div>
         <button class="icon-button modal-close" aria-label="Close modal">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -1320,7 +1326,7 @@
   </script>
 
   <script src="foods-data.js?v=3"></script>
-  <script src="app-v2.js?v=33"></script>
+  <script src="app-v2.js?v=34"></script>
 
   <!-- Homepage floating FDA labels (generated from the shared food database) -->
   <script>

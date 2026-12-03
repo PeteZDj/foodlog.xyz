@@ -289,8 +289,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.7.0',
-    versionCode: 12,
+    versionName: '1.8.0',
+    versionCode: 13,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -299,8 +299,8 @@ app.get('/api/mobile/version', (_req, res) => {
     targetSdkVersion: 36,
     compileSdkVersion: 36,
     releaseNotes: [
-      'Batch import meal photos with their camera dates, meal tags and optional coordinates.',
-      'Tap the diary date to see calories for the month.',
+      'Tap Daily energy, Nutrition Facts and individual nutrients to explore your diary.',
+      'The website APK downloads and verifies future updates inside FoodLog.',
     ],
   });
 });

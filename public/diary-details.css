@@ -1,0 +1,20 @@
+#todayView .calorie-card{background:linear-gradient(140deg,#f1fff6 0%,#fff 60%);color:#15392c;border-color:#c6e4d1}
+#todayView .calorie-card :is(.card-kicker,.calorie-stats span,.ring-inner span){color:#496458}
+#todayView .calorie-card :is(.calorie-stats strong,.ring-inner strong,h2){color:#112d23}
+#todayView [data-diary-detail]{cursor:pointer}
+#completionBadge{font:inherit;border:0;border-radius:99px;padding:.2em .65em;background:#e2f3e9;color:#17603e}
+.facts-stamp{font:900 11px/1.2 Arial,sans-serif;letter-spacing:-.04em;background:#fff;color:#121212;border:1px solid #262626;border-radius:2px;padding:2px 3px;text-transform:none}
+.facts-stamp:after{display:block;content:"";height:3px;background:currentColor;margin-top:1px}
+.detail-heading{font:inherit;color:inherit;border:none;padding:0;background:none;text-align:left}
+.energy-meals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #d3e8da;margin-top:16px;padding-top:10px}
+.energy-meals button{display:grid;gap:3px;border:0;padding:4px;background:none;text-align:left;color:#173a29}
+.energy-meals span{font-size:11px;color:#50695d}.energy-meals strong{font-size:12px}
+[data-diary-detail]:focus-visible{outline:2px solid #078447;outline-offset:2px}
+#diaryDetail{color:#182b20;background:#fff;border:1px solid #d5e5da;border-radius:20px;width:min(430px,92vw);max-height:80dvh;overflow:auto;padding:20px;box-shadow:0 20px 60px #12332230;margin:auto}
+#diaryDetail::backdrop{background:#06281c70}
+#diaryDetail header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#diaryDetail h2{margin:2px 0;font-size:24px;letter-spacing:-.04em}#diaryDetail small,#entryMealSummary{color:#50685b}
+#diaryDetail form button{width:36px;height:36px;border:0;border-radius:50%;background:#eff7f2;color:#163429;font-size:22px}
+.detail-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #dfebe3}
+.entry-brand{display:flex;align-items:center;gap:7px;font-weight:800;letter-spacing:-.04em;margin-bottom:6px}
+.entry-brand .brand-mark{width:24px;height:24px}#entryMealSummary{margin:2px 0;font-size:13px}

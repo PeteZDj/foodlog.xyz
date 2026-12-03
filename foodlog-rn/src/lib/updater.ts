@@ -1,6 +1,6 @@
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
-import { Linking, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
 
@@ -17,6 +17,7 @@ export interface UpdateInfo {
   notes?: string;
   mandatory?: boolean;
   sizeMB?: number;
+  sha256?: string;
 }
 
 /** Installed Android versionCode (integer). 0 if unknown / non-Android. */
@@ -26,9 +27,9 @@ export function getInstalledVersionCode(): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Installed versionName, e.g. "1.7.0". */
+/** Installed versionName, e.g. "1.8.0". */
 export function getInstalledVersionName(): string {
-  return Application.nativeApplicationVersion || '1.7.0';
+  return Application.nativeApplicationVersion || '1.8.0';
 }
 
 /** Fetch the latest published build info for this app, or null on any failure. */
@@ -49,17 +50,19 @@ export async function fetchLatest(): Promise<UpdateInfo | null> {
   }
 }
 
+export const usesWebsiteUpdates = Platform.OS === 'android' && NativeModules.FoodlogUpdater?.website === true;
+
 /** Returns update info only if a strictly newer build is available. */
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  if (!usesWebsiteUpdates) return null;
   const latest = await fetchLatest();
   if (!latest) return null;
   return latest.versionCode > getInstalledVersionCode() ? latest : null;
 }
 
-export async function downloadAndInstall(apkUrl: string): Promise<void> {
-  const url = new URL(apkUrl);
-  if (url.origin !== 'https://foodlog.xyz' || !/^\/downloads\/[\w.-]+\.apk$/.test(url.pathname)) {
-    throw new Error('FoodLog returned an invalid update link.');
+export async function downloadAndInstall(info: UpdateInfo): Promise<void> {
+  if (!usesWebsiteUpdates || !info.sha256 || !Number.isInteger(info.versionCode) || info.versionCode <= getInstalledVersionCode()) {
+    throw new Error('A verified newer website release is required. Check for updates again.');
   }
-  await Linking.openURL(url.href);
+  await NativeModules.FoodlogUpdater.install(info.apkUrl, info.versionCode, info.sha256);
 }

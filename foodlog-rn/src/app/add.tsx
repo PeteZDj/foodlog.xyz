@@ -17,6 +17,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Wordmark } from '@/components/shared';
 import { AddFoodSheet } from '@/components/AddFoodSheet';
 import { FoodRow } from '@/app/(tabs)/foods';
 import { api, ParseItem, ScanItem } from '@/data/api';
@@ -66,7 +67,9 @@ export default function AddScreen() {
   const [mealOpen, setMealOpen] = useState(false);
   const { token, addItem, getDay } = useFoodlog();
 
-  const dayCount = getDay(date).items.filter((it) => it.meal === meal).length;
+  const mealItems = getDay(date).items.filter(it=>it.meal===meal);
+  const dayCount = mealItems.length;
+  const mealCalories = mealItems.reduce((sum,it)=>sum+it.calories*(it.servings||1),0);
 
   const logItems = (items: Staged[], photo?: string, source?: string, mealDate = date, taggedMeal?: string | null, capturedAt?: string | null) => {
     items
@@ -105,20 +108,11 @@ export default function AddScreen() {
             <Ionicons name="close" size={20} color={C.white} />
           </Pressable>
 
-          <Pressable
-            onPress={() => setMealOpen(true)}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <Txt f={font.bold} size={17} color={C.white}>
-              {meal}
-            </Txt>
-            <Ionicons name="chevron-down" size={16} color="#CFCFCB" />
+          <View style={{marginLeft:10,flex:1}}><Wordmark size={18}/><Txt size={11} color="#D3F2DE">{date}</Txt></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose meal" onPress={()=>setMealOpen(true)} style={{alignItems:'flex-end',padding:6}}>
+            <Txt f={font.bold} size={16} color="white">{meal} ⌄</Txt>
+            <Txt size={12} color="#DEF8E9">{dayCount} {dayCount===1?'item':'items'} · {num(mealCalories)} kcal</Txt>
           </Pressable>
-
-          <View style={{ minWidth: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
-            <Txt f={font.monoBold} size={14} color={C.white}>
-              {dayCount}
-            </Txt>
-          </View>
         </View>
       </LinearGradient>
 

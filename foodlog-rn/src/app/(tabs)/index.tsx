@@ -1,3 +1,4 @@
+import { DiaryDetails, Detail } from '@/components/DiaryDetails';
 import { DiaryCalendar } from '@/components/DiaryCalendar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -5,7 +6,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalorieRing, MacroRow, Pill, StatCol, Wordmark } from '@/components/shared';
+import { CalorieRing, MacroRow, Pill, Wordmark } from '@/components/shared';
 import { FoodItem, MealName, totalsOf } from '@/data/types';
 import { useFoodlog } from '@/store';
 import { C, calorieStatus, font, MEAL_ICON, MEALS, radius } from '@/theme';
@@ -16,6 +17,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const { getDay, goals, setWater, updateItem, removeItem } = useFoodlog();
   const [selected, setSelected] = useState(todayKey());
+  const [detail,setDetail]=useState<Detail|null>(null);
   const [calendar,setCalendar] = useState(false);
   const [editing, setEditing] = useState<FoodItem | null>(null);
 
@@ -89,21 +91,28 @@ export default function TodayScreen() {
         const entries=getDay(key).items;return entries.length?totalsOf(entries).calories:null;
       }}/>}
       <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 10 }} showsVerticalScrollIndicator={false}>
-        {/* Calories */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-            <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
-              DAILY ENERGY
-            </Txt>
-            <Pill label={status.label} bg={status.bg} fg={status.fg} />
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-            <CalorieRing size={108} thickness={9} value={totals.calories} goal={goals.calories} fill={status.fill} />
-            <View style={{ flex: 1, gap: 14 }}>
-              <StatCol value={num(totals.calories)} label="Eaten (kcal)" />
-              <StatCol value={num(goals.calories)} label="Daily goal" />
-              <StatCol value={`${Math.round(goals.calories > 0 ? (totals.calories / goals.calories) * 100 : 0)}%`} label="Of goal" />
+        <View style={{borderRadius:20,borderColor:'#B9DDCA',borderWidth:1,overflow:'hidden',backgroundColor:C.card}}>
+          <LinearGradient colors={['#E0F7E9','#FFFFFF']} style={{padding:14,gap:12}}>
+            <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+              <Pressable accessibilityRole="button" onPress={()=>setDetail('calories')} style={{flexGrow:1}}><Txt size={19} f={font.black}>Daily energy</Txt></Pressable>
+              <Pressable accessibilityRole="button" onPress={()=>setDetail('calories')}><Pill label={status.label} bg={status.bg} fg={status.fg}/></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Show daily Nutrition Facts" onPress={()=>setDetail('facts')} style={{borderWidth:1,borderColor:C.ink,paddingHorizontal:4,paddingVertical:2,backgroundColor:'white'}}>
+                <Txt f={font.black} size={10} color={C.black}>Nutrition Facts</Txt><View style={{height:3,backgroundColor:C.black}}/>
+              </Pressable>
             </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Open calorie totals and meal breakdown" onPress={()=>setDetail('calories')} style={{flexDirection:'row',alignItems:'center',gap:16}}>
+              <CalorieRing size={104} thickness={8} value={totals.calories} goal={goals.calories} fill={C.brand}/>
+              <View style={{flex:1,gap:3}}>
+                <Txt size={26} f={font.black}>{num(totals.calories)} <Txt size={13} color={C.muted}>kcal eaten</Txt></Txt>
+                <Txt size={13} color={C.textSub}>Goal {num(goals.calories)} kcal · {goals.calories?Math.round(100*totals.calories/goals.calories):0}%</Txt>
+                <Txt size={12} color={C.brandDark}>{day.items.length} food {day.items.length===1?'entry':'entries'} · View breakdown ›</Txt>
+              </View>
+            </Pressable>
+          </LinearGradient>
+          <View style={{flexDirection:'row',flexWrap:'wrap',padding:7,borderTopWidth:1,borderColor:C.line}}>
+            {MEALS.map(m=><Pressable key={m} accessibilityRole="button" onPress={()=>setDetail(m)} style={{flexGrow:1,minWidth:66,padding:5}}>
+              <Txt size={11} color={C.muted}>{m}</Txt><Txt size={13} f={font.bodyBold}>{num(totalsOf(day.items.filter(i=>i.meal===m)).calories)} kcal</Txt>
+            </Pressable>)}
           </View>
         </View>
 
@@ -112,30 +121,30 @@ export default function TodayScreen() {
           <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
             MACRO BALANCE
           </Txt>
-          <MacroRow name="Protein" value={totals.protein} goal={goals.protein} fill={C.protein} />
-          <MacroRow name="Carbohydrates" value={totals.carbs} goal={goals.carbs} fill={C.carbs} />
-          <MacroRow name="Fat" value={totals.fat} goal={goals.fat} fill={C.fat} />
-          <MacroRow name="Fiber" value={totals.fiber} goal={goals.fiber} fill={C.fiber} />
+          <Pressable accessibilityRole="button" onPress={()=>setDetail('protein')}><MacroRow name="Protein" value={totals.protein} goal={goals.protein} fill={C.protein} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={()=>setDetail('carbs')}><MacroRow name="Carbohydrates" value={totals.carbs} goal={goals.carbs} fill={C.carbs} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={()=>setDetail('fat')}><MacroRow name="Fat" value={totals.fat} goal={goals.fat} fill={C.fat} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={()=>setDetail('fiber')}><MacroRow name="Fiber" value={totals.fiber} goal={goals.fiber} fill={C.fiber} /></Pressable>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: C.line2, paddingTop: 12 }}>
-            <Txt f={font.body} size={12} color={C.muted}>
+            <Pressable accessibilityRole="button" onPress={()=>setDetail('sugar')}><Txt f={font.body} size={12} color={C.muted}>
               Sugar <Txt f={font.bodyBold} size={12} color={C.textSub}>{Math.round(totals.sugar)} g</Txt>
-            </Txt>
-            <Txt f={font.body} size={12} color={C.muted}>
+            </Txt></Pressable>
+            <Pressable accessibilityRole="button" onPress={()=>setDetail('sodium')}><Txt f={font.body} size={12} color={C.muted}>
               Sodium <Txt f={font.bodyBold} size={12} color={C.textSub}>{num(totals.sodium)} mg</Txt>
-            </Txt>
+            </Txt></Pressable>
           </View>
         </View>
 
         {/* Water */}
         <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <Pressable accessibilityRole="button" onPress={()=>setDetail('water')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
               HYDRATION
             </Txt>
             <Txt f={font.bold} size={15} color={C.ink}>
               {Math.round(day.water)} / {goals.water} glasses
             </Txt>
-          </View>
+          </Pressable>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {Array.from({ length: goals.water }).map((_, i) => {
               const filled = i < day.water;
@@ -173,14 +182,14 @@ export default function TodayScreen() {
                 <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.bgElevated, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
                   <Ionicons name={MEAL_ICON[meal] as any} size={17} color={C.ink} />
                 </View>
-                <View style={{ flex: 1 }}>
+                <Pressable accessibilityRole="button" onPress={()=>setDetail(meal)} style={{flex:1}}>
                   <Txt f={font.bold} size={15} color={C.ink}>
                     {meal}
                   </Txt>
                   <Txt f={font.body} size={11} color={C.muted}>
                     {items.length} item{items.length === 1 ? '' : 's'} · {num(mt.calories)} kcal
                   </Txt>
-                </View>
+                </Pressable>
                 <Pressable
                   onPress={() => openAdd(meal)}
                   hitSlop={8}
@@ -213,6 +222,7 @@ export default function TodayScreen() {
         })}
       </ScrollView>
 
+      {detail && <DiaryDetails detail={detail} day={day} date={selected} goals={goals} close={()=>setDetail(null)}/>}
       <EditItemModal
         item={editing}
         onClose={() => setEditing(null)}

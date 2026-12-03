@@ -3,11 +3,12 @@
     "foodlog": {
       "mandatory": false,
       "aabUrl": "https://foodlog.xyz/downloads/foodlog.aab",
-      "versionCode": 12,
+      "versionCode": 13,
       "sizeMB": 64.6,
-      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.7.0.apk",
-      "notes": "Import multiple meal photos by camera date and meal time, share optional location, and browse daily calories on the monthly calendar.",
-      "versionName": "1.7.0"
+      "apkUrl": "https://foodlog.xyz/downloads/foodlog-1.8.0.apk",
+      "notes": "Explore daily energy and Nutrition Facts, see meal totals while logging, and download future updates inside FoodLog.",
+      "versionName": "1.8.0",
+      "sha256": "417429227b797566465c8782905f28d47d20b33a3ab1e69383ea4e7b28d5e295"
     }
   }
 }

@@ -233,7 +233,7 @@
     $("#caloriesConsumed").textContent = formatNumber(totals.calories);
     $("#calorieGoal").textContent = formatNumber(goals.calories);
     $("#caloriesRemaining").textContent = formatNumber(Math.max(0, goals.calories - totals.calories));
-    $("#caloriePercent").textContent = `${Math.round(progress * 100)}%`;
+    $("#caloriePercent").textContent = `${Math.round(goals.calories > 0 ? totals.calories / goals.calories * 100 : 0)}%`;
     $("#calorieRing").style.setProperty("--progress", `${Math.min(progress, 1) * 360}deg`);
     ["protein", "carbs", "fat", "fiber"].forEach(key => {
       $(`#${key}Value`).textContent = formatNumber(totals[key]);
@@ -246,6 +246,10 @@
     $("#scoreBar").style.width = `${score}%`;
     $("#scoreMessage").textContent = score >= 90 ? "Excellent balance. You are close to every major target." : score >= 75 ? "Strong day. Your meals are varied and tracking well." : score >= 50 ? "A solid start. A balanced next meal will close the gaps." : totals.calories ? "Keep logging. Your daily picture is still taking shape." : "Log your first meal to calculate a daily score.";
     $("#completionBadge").textContent = totals.calories > goals.calories * 1.1 ? "Over target" : progress >= .75 ? "On track" : "In progress";
+    $("#energyByMeal").innerHTML = MEALS.map(meal => {
+      const kcal = nutritionOf(items.filter(it=>it.meal===meal)).calories;
+      return `<button type="button" data-diary-detail="${meal}"><span>${meal}</span><strong>${formatNumber(kcal)} kcal</strong></button>`;
+    }).join("");
     $("#mealCount").textContent = items.length;
     $("#mealCalories").textContent = formatNumber(totals.calories);
     renderMeals();
@@ -256,6 +260,34 @@
     renderHeaderUser();
     renderSidebarMeals();
   }
+
+  function showDiaryDetail(key) {
+    const items=currentItems(), totals=nutritionOf(items);
+    const names={facts:"Nutrition Facts",calories:"Daily energy",score:"Nutrition quality",protein:"Protein",carbs:"Carbohydrates",fat:"Fat",fiber:"Fiber"};
+    $("#diaryDetailTitle").textContent=names[key]||key;
+    $("#detailDate").textContent=new Date(selectedDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+    const body=$("#detailBody");
+    const row=(label,value)=>`<div class="detail-line"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`;
+    if(key==="facts") body.innerHTML=FDA(totals,{title:"Nutrition Facts",sizeLabel:"Diary total",servingSize:items.length+" logged entries",estimated:true});
+    else if(key==="calories") body.innerHTML=row("Eaten",formatNumber(totals.calories)+" kcal")+row("Daily goal",formatNumber(state.goals.calories)+" kcal")+MEALS.map(m=>row(m,formatNumber(nutritionOf(items.filter(it=>it.meal===m)).calories)+" kcal")).join("");
+    else if(key==="score") body.innerHTML=row("Daily score",qualityScore(totals)+" / 100")+row("Protein",formatNumber(totals.protein)+" g")+row("Fiber",formatNumber(totals.fiber)+" g")+row("Logged entries",items.length);
+    else {
+      const isMeal=MEALS.includes(key), nutrient=isMeal?"calories":key, unit=isMeal?" kcal":" g";
+      const entries=isMeal?items.filter(it=>it.meal===key):items;
+      body.innerHTML=row("Logged total",formatNumber(nutritionOf(entries)[nutrient])+unit)+(isMeal?"":row("Daily goal",formatNumber(state.goals[key])+unit))+
+        entries.map(it=>row(it.name,formatNumber(nutritionOf([it])[nutrient])+unit)).join("")+(entries.length?"":"<p>No foods logged yet.</p>");
+    }
+    $("#diaryDetail").showModal();
+  }
+  document.addEventListener("click",event=>{
+    const target=event.target.closest("[data-diary-detail]");
+    if(target)showDiaryDetail(target.dataset.diaryDetail);
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.target.matches('[role="button"][data-diary-detail]') && ["Enter"," "].includes(event.key)){
+      event.preventDefault();event.target.click();
+    }
+  });
 
   function renderDayLabel(items, totals, score) {
     const el = $("#dayNutritionLabel"); if (!el) return;
@@ -523,6 +555,9 @@
     renderFoodTabs(); renderFoodResults(""); openModal("#foodModal"); setTimeout(() => (inline || $("#foodSearchInput")).focus(), 50);
   }
   function renderMealSelector() {
+    const entries=currentItems().filter(it=>it.meal===selectedMeal);
+    $("#foodModalTitle").textContent="Add to "+selectedMeal.toLowerCase();
+    $("#entryMealSummary").textContent=selectedDate+" · "+entries.length+" logged · "+formatNumber(nutritionOf(entries).calories)+" kcal";
     $("#mealSelector").innerHTML = MEALS.map(meal => `<button class="meal-choice ${meal === selectedMeal ? "active" : ""}" data-select-meal="${meal}">${meal}</button>`).join("");
     $$("[data-select-meal]").forEach(button => button.addEventListener("click", () => { selectedMeal = button.dataset.selectMeal; renderMealSelector(); }));
   }
