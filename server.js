@@ -289,8 +289,8 @@ app.post('/api/account/delete', wrap(handleAccountDelete));
 app.get('/api/mobile/version', (_req, res) => {
   res.json({
     packageName: 'xyz.foodlog.app',
-    versionName: '1.8.0',
-    versionCode: 13,
+    versionName: '1.8.1',
+    versionCode: 14,
     minSupportedVersionCode: 4,
     immediateUpdateRequired: false,
     flexibleUpdateAvailable: true,
@@ -299,8 +299,7 @@ app.get('/api/mobile/version', (_req, res) => {
     targetSdkVersion: 36,
     compileSdkVersion: 36,
     releaseNotes: [
-      'Tap Daily energy, Nutrition Facts and individual nutrients to explore your diary.',
-      'The website APK downloads and verifies future updates inside FoodLog.',
+      'Full daily Nutrition Facts with color macro bars and improved cross-device diary sync.',
     ],
   });
 });

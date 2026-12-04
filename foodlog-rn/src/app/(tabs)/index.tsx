@@ -1,3 +1,4 @@
+import { DayNutritionLabel } from '@/components/DayNutritionLabel';
 import { DiaryDetails, Detail } from '@/components/DiaryDetails';
 import { DiaryCalendar } from '@/components/DiaryCalendar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,7 +7,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalorieRing, MacroRow, Pill, Wordmark } from '@/components/shared';
+import { CalorieRing, Pill, Wordmark } from '@/components/shared';
 import { FoodItem, MealName, totalsOf } from '@/data/types';
 import { useFoodlog } from '@/store';
 import { C, calorieStatus, font, MEAL_ICON, MEALS, radius } from '@/theme';
@@ -116,24 +117,7 @@ export default function TodayScreen() {
           </View>
         </View>
 
-        {/* Macros */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14, gap: 9 }}>
-          <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
-            MACRO BALANCE
-          </Txt>
-          <Pressable accessibilityRole="button" onPress={()=>setDetail('protein')}><MacroRow name="Protein" value={totals.protein} goal={goals.protein} fill={C.protein} /></Pressable>
-          <Pressable accessibilityRole="button" onPress={()=>setDetail('carbs')}><MacroRow name="Carbohydrates" value={totals.carbs} goal={goals.carbs} fill={C.carbs} /></Pressable>
-          <Pressable accessibilityRole="button" onPress={()=>setDetail('fat')}><MacroRow name="Fat" value={totals.fat} goal={goals.fat} fill={C.fat} /></Pressable>
-          <Pressable accessibilityRole="button" onPress={()=>setDetail('fiber')}><MacroRow name="Fiber" value={totals.fiber} goal={goals.fiber} fill={C.fiber} /></Pressable>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: C.line2, paddingTop: 12 }}>
-            <Pressable accessibilityRole="button" onPress={()=>setDetail('sugar')}><Txt f={font.body} size={12} color={C.muted}>
-              Sugar <Txt f={font.bodyBold} size={12} color={C.textSub}>{Math.round(totals.sugar)} g</Txt>
-            </Txt></Pressable>
-            <Pressable accessibilityRole="button" onPress={()=>setDetail('sodium')}><Txt f={font.body} size={12} color={C.muted}>
-              Sodium <Txt f={font.bodyBold} size={12} color={C.textSub}>{num(totals.sodium)} mg</Txt>
-            </Txt></Pressable>
-          </View>
-        </View>
+        <DayNutritionLabel items={day.items} date={selected} goals={goals} onDetail={setDetail}/>
 
         {/* Water */}
         <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>

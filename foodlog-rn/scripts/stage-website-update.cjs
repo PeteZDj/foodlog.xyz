@@ -25,4 +25,5 @@ function publish(file, data) {
 }
 for (const file of [name, 'foodlog-android.apk', 'foodlog.apk']) publish(path.join(downloads,file),apk);
 publish(manifestPath, JSON.stringify(manifest,null,2)+'\n');
+fs.copyFileSync(path.resolve(__dirname,'../src/data/label-nutrients.cjs'),path.resolve(downloads,'../label-nutrients.js'));
 console.log('Staged '+name+' and its release checksum.');

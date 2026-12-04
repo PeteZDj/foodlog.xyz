@@ -128,6 +128,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
   const uploading = useRef<string | null>(null);
   const changes = useRef(0);
   const dirty=useRef(false);
+  const remoteRevision=useRef<{token:string; revision:string|null}|null>(null);
   const [syncStatus,setSyncStatus] = useState('Waiting for account');
   const owner = (session: Auth | null) => session?.user.id || session?.user.email || 'guest';
   const cache = (next: FoodlogState, session: Auth | null) =>
@@ -170,8 +171,9 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
     const start=changes.current;
     let retryUpload=upload;
     try{
-      const {state:remote}=await api.getState(session.token);
+      const {state:remote,revision}=await api.getState(session.token);
       if(authRef.current?.token!==session.token)return;
+      remoteRevision.current={token:session.token,revision};
       if(remote){
         const latest=stateRef.current;
         const merged=hydrate(start===changes.current && !dirty.current ? mergeFoodlogState(latest,remote) : mergeFoodlogState(remote,latest));
@@ -213,7 +215,19 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
       if(next==='active')void refresh(session,dirty.current);
       else if(dirty.current)void push();
     });
-    return ()=>{live=false;sub.remove();cancelTimer();};
+    let checking=false;
+    const poll=setInterval(async()=>{
+      const session=authRef.current;
+      if(!session || AppState.currentState!=='active' || dirty.current || uploading.current || checking)return;
+      checking=true;
+      try {
+        const {revision}=await api.revision(session.token);
+        if(authRef.current?.token===session.token && !dirty.current &&
+          (remoteRevision.current?.token!==session.token || revision!==remoteRevision.current.revision))await refresh(session,false);
+      } catch { /* Keep the local diary available until the server is reachable. */ }
+      finally { checking=false; }
+    },15000);
+    return ()=>{live=false;clearInterval(poll);sub.remove();cancelTimer();};
   },[clearAuth,push,refresh]);
   const persist=useCallback((next:FoodlogState)=>{
     showState(next);void cache(next,authRef.current);scheduleServerPush();
@@ -327,6 +341,9 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
         sugar: food.sugar,
         sodium: food.sodium,
         satFat: food.satFat,
+        calcium: food.calcium,
+        iron: food.iron,
+        potassium: food.potassium,
         loggedAt: new Date().toISOString(),
       };
       const recents = [food.id, ...stateRef.current.recentFoodIds.filter((i) => i !== food.id)].slice(0, 20);

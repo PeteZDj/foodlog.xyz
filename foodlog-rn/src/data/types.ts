@@ -46,6 +46,9 @@ export interface FoodItem {
   sugar?: number;
   sodium?: number;
   satFat?: number;
+  calcium?: number;
+  iron?: number;
+  potassium?: number;
   photo?: string; // base64 data URL — synced to and shown on the website
   emoji?: string; // single emoji for AI-described / manual foods
   source?: string; // e.g. "AI photo scan", "Described", "Manual"

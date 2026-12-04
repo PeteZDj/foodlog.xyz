@@ -31,23 +31,7 @@
   const todayIso = () => iso(new Date());
   const addDays = (date, amount) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + amount); return iso(d); };
 
-  function estimatedMicros(category, calories, fat, carbs, fiber) {
-    const profiles = {
-      Fruit: { sodium: 3, sugars: carbs * .65, potassium: 260, vitaminC: 22, vitaminA: 25, calcium: 20, iron: .4 },
-      Vegetables: { sodium: 45, sugars: carbs * .25, potassium: 360, vitaminC: 28, vitaminA: 190, calcium: 55, iron: 1.2 },
-      Protein: { sodium: 110, cholesterol: 65, potassium: 380, iron: 1.5, vitaminD: 1.2, saturatedFat: fat * .28 },
-      Dairy: { sodium: 120, cholesterol: 25, calcium: 260, potassium: 280, vitaminD: 2.2, sugars: carbs * .75, saturatedFat: fat * .58 },
-      Grains: { sodium: 80, sugars: carbs * .06, iron: 1.8, calcium: 35, potassium: 110, saturatedFat: fat * .18 },
-      Legumes: { sodium: 12, sugars: carbs * .06, iron: 3.2, calcium: 70, potassium: 610, saturatedFat: fat * .12 },
-      Nuts: { sodium: 2, sugars: carbs * .08, iron: 1.4, calcium: 75, potassium: 220, saturatedFat: fat * .12 },
-      Drink: { sodium: 45, sugars: carbs * .7, calcium: 90, potassium: 140, vitaminD: .5, saturatedFat: fat * .45 },
-      Meal: { sodium: 640, sugars: carbs * .12, addedSugars: carbs * .04, cholesterol: 45, calcium: 120, iron: 2.8, potassium: 560, vitaminC: 10, vitaminA: 80, saturatedFat: fat * .32 },
-      Breakfast: { sodium: 260, sugars: carbs * .18, addedSugars: carbs * .05, cholesterol: 25, calcium: 120, iron: 2.1, potassium: 380, saturatedFat: fat * .28 },
-      Snack: { sodium: 130, sugars: carbs * .28, addedSugars: carbs * .16, calcium: 35, iron: 1, potassium: 150, saturatedFat: fat * .3 },
-      Fats: { sodium: 0, saturatedFat: fat * .42 }
-    };
-    return { saturatedFat: fat * .25, transFat: 0, cholesterol: 0, sodium: 40, sugars: carbs * .1, addedSugars: 0, vitaminD: 0, calcium: 25, iron: .7, potassium: 180, vitaminA: 20, vitaminC: 0, ...(profiles[category] || {}) };
-  }
+  const {estimatedMicros,labelValues} = window.FoodLogNutrients;
 
   const BUILTIN_FOODS = FOOD_ROWS.map((row, index) => {
     const [name, serving, category, calories, protein, carbs, fat, fiber] = row;
@@ -56,8 +40,7 @@
 
   function emptyTotals() { return Object.fromEntries(NUTRIENTS.map(key => [key, 0])); }
   function normalizeFood(food) {
-    const micros = estimatedMicros(food.category, food.calories, food.fat, food.carbs, food.fiber);
-    const normalized = { ...micros, ...food };
+    const normalized = labelValues(food);
     NUTRIENTS.forEach(key => normalized[key] = Number(normalized[key] || 0));
     return normalized;
   }
@@ -79,11 +62,12 @@
   }
 
   function seedData() {
+    const accountDiary = !!getSession()?.user?.id;
     const entries = {};
     const rotations = [
       ["f004","Breakfast",1],["f003","Breakfast",.75],["f006","Breakfast",1],["f007","Lunch",1],["f008","Lunch",.8],["f009","Lunch",1],["f014","Snacks",1],["f013","Snacks",1],["f010","Dinner",1],["f011","Dinner",1],["f012","Dinner",1]
     ];
-    for (let offset = 0; offset < 180; offset++) {
+    for (let offset = 0; offset < (accountDiary ? 0 : 180); offset++) {
       const date = addDays(todayIso(), -offset);
       const isRestDay = offset === 14 || (offset > 14 && offset % 7 === 0);
       const count = offset === 0 ? rotations.length : 5 + (offset % 3);
@@ -117,7 +101,7 @@
         primaryGoal: "Improve nutrition", exerciseGoal: 150, sidebarMetric: "calories",
         weightUnit: "lb", weekStart: "monday", calendarDefault: "month"
       },
-      exercises, weights, entries, customFoods: [], importedFoods: [], foodOverrides: {}
+      exercises:accountDiary?[]:exercises, weights:accountDiary?[]:weights, entries, customFoods: [], importedFoods: [], foodOverrides: {}
     };
   }
 
@@ -143,6 +127,7 @@
     try {
       const current = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (current) return migrateState(current);
+      if (window._foodlogStorageKey) return seedData();
       const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY));
       if (legacy) return migrateState(legacy);
     } catch (error) { console.warn("Could not read saved foodlog data", error); }
@@ -173,9 +158,11 @@
   let editRevision = 0;
   function saveState() {
     editRevision++;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    catch (error) { toast("Storage is full", "Remove a few meal photos before adding another."); }
-    if (window._foodlogSyncState) window._foodlogSyncState(state);
+    if(getSession()?.user?.id) window.FoodLogSync.queue(state);
+    else {
+      try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); }
+      catch { toast("Storage is full","This device could not save the diary."); }
+    }
   }
   function getDay(date = selectedDate) {
     if (!state.entries[date]) state.entries[date] = { water: 0, items: [] };
@@ -1633,8 +1620,9 @@
   // local saves still push via _foodlogSyncState; the API merges entries.
   let knownRevision;
   let reading = false;
+  let restored=false;
   async function pullServerState(checkOnly=false) {
-    if(reading || window._foodlogSyncPending)return false;
+    if(!restored || reading || window._foodlogSyncPending || window.FoodLogSync.isBlocked())return false;
     const localRevision=editRevision;
     reading=true;
     try {
@@ -1643,27 +1631,43 @@
       const options={cache:"no-store",headers:{Authorization:"Bearer "+session.token}};
       if(checkOnly){
         const stamp=await fetch("/api/sync/revision",options);
+        if(stamp.status===401)window.FoodLogSync.rejected(session.token);
         if(!stamp.ok || (await stamp.json()).revision===knownRevision)return false;
       }
       const res = await fetch("/api/sync", options);
-      if (!res.ok) return false;
+      if(res.status===401)window.FoodLogSync.rejected(session.token);
+      if(!res.ok)throw Error('Could not fetch account diary');
       const data = await res.json();
       if(localRevision!==editRevision || window._foodlogSyncPending || getSession()?.token!==session.token)return false;
-      knownRevision=data?.revision;
-      if (!data?.state) return false;
+      if (!data?.state) {
+        if(session.user?.id && localStorage.getItem(STORAGE_KEY) && Object.values(state.entries).some(day=>day.items?.length))window.FoodLogSync.queue(state);
+        return false;
+      }
       state = migrateState(data.state);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      knownRevision=data.revision;
+      window.FoodLogSync.cache(state);
+      window.FoodLogSync.banner('');
       return true;
-    } catch { return false; } finally {reading=false;}
+    } catch {
+      if(!window.FoodLogSync.isBlocked())window.FoodLogSync.banner('Could not refresh your diary. Reconnecting…');
+      return false;
+    } finally {reading=false;}
   }
 
   setInterval(()=>{
     if(document.visibilityState==="visible" && !document.activeElement?.matches("input,textarea,select,[contenteditable=true]"))pullServerState(true).then(changed=>{if(changed)renderAll();});
   },15000);
+  for(const event of ['online','focus','foodlog-uploaded']){
+    window.addEventListener(event,()=>pullServerState().then(changed=>{if(changed)renderAll();}));
+  }
   bindEvents();
   (async () => {
-    const pulled = await pullServerState();
-    if (!pulled) saveState();
+    const atStart=editRevision;
+    const cached=await window.FoodLogSync.restore();
+    if(cached && atStart===editRevision)state=migrateState(cached);
+    if(cached)renderAll();
+    restored=true;
+    await pullServerState();
     renderAll();
     const readingId=new URLSearchParams(location.search).get("reading");
     if (readingId && isAppPath() && getAuthToken()) {

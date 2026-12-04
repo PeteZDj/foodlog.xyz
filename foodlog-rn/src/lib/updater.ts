@@ -27,9 +27,9 @@ export function getInstalledVersionCode(): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Installed versionName, e.g. "1.8.0". */
+/** Installed versionName, e.g. "1.8.1". */
 export function getInstalledVersionName(): string {
-  return Application.nativeApplicationVersion || '1.8.0';
+  return Application.nativeApplicationVersion || '1.8.1';
 }
 
 /** Fetch the latest published build info for this app, or null on any failure. */

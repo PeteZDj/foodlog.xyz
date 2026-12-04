@@ -46,6 +46,7 @@ async function req<T>(path: string, opts: { method?: string; token?: string; bod
   if (!res.ok) {
     throw new Error((data && data.error) || `Request failed (${res.status}).`);
   }
+  if (data === null) throw new Error('The server returned an unreadable response.');
   return data as T;
 }
 
@@ -67,7 +68,8 @@ export const api = {
       body: { confirmText },
     }),
 
-  getState: (token: string) => req<{ state: FoodlogState | null }>('/api/sync', { token }),
+  revision: (token: string) => req<{ revision: string | null }>('/api/sync/revision', { token }),
+  getState: (token: string) => req<{ state: FoodlogState | null; revision:string|null }>('/api/sync', { token }),
 
   putState: (token: string, state: Partial<FoodlogState>) =>
     req<{ ok: boolean }>('/api/sync', { method: 'POST', token, body: { state, ackOnly: true } }),

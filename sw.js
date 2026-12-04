@@ -1,5 +1,5 @@
 // Foodlog Offline Cache & Service Worker for iPhone, iPad & Mobile Web
-const CACHE_NAME = 'foodlog-pwa-v1.8.0';
+const CACHE_NAME = 'foodlog-pwa-v1.8.1';
 const STATIC_ASSETS = [
   '/',
   '/app',
@@ -10,6 +10,8 @@ const STATIC_ASSETS = [
   '/pricing.html',
   '/styles.css',
   '/app-v2.js',
+  '/label-nutrients.js?v=1',
+  '/diary-sync.js?v=1',
   '/foods-data.js',
   '/manifest.webmanifest',
   '/apple-touch-icon.png',

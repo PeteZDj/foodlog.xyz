@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20">
-  <link rel="stylesheet" href="/diary-details.css?v=1">
+  <link rel="stylesheet" href="/diary-details.css?v=2">
 
     <link rel="canonical" href="https://foodlog.xyz/">
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://foodlog.xyz/#website","url":"https://foodlog.xyz/","name":"FoodLog","description":"FoodLog is Africa"},{"@type":"Organization","@id":"https://foodlog.xyz/#owner","name":"FoodLog","url":"https://foodlog.xyz/"}]}</script>
@@ -53,7 +53,7 @@
       </div>
       <div class="lp-nav-cta">
         <span class="lp-flag" id="lpFlag" hidden><img alt="" width="22" height="16"><span></span></span>
-        <a class="lp-android" href="/downloads/foodlog-1.8.0.apk" download>Android app</a>
+        <a class="lp-android" href="/downloads/foodlog-1.8.1.apk" download>Android app</a>
         <div class="lp-auth-actions" id="lpAuthActions">
           <button class="button button-primary lp-authbtn" id="lpAuthBtn" type="button">Sign in / Sign up</button>
         </div>
@@ -301,7 +301,7 @@
         <details class="lp-faq-item"><summary>Does it really know African foods?</summary><p>Yes — that's the whole point. The scanner and the built-in library are tuned for East, West and Southern African dishes like ugali, jollof, injera, matoke, pilau, githeri, suya and many more.</p></details>
         <details class="lp-faq-item"><summary>How accurate are the estimates?</summary><p>Photo estimates are a fast, honest starting point, not a lab measurement. Every scanned item is fully editable, and you can fine-tune servings or swap in exact foods anytime.</p></details>
         <details class="lp-faq-item"><summary>Is my data private?</summary><p>Your food data is yours. It's stored on your device and synced to your account — never sold, and there are no ads.</p></details>
-        <details class="lp-faq-item"><summary>Is there a mobile app?</summary><p>Yes, there's a native Android app. <a href="/downloads/foodlog-1.8.0.apk" download>Download the APK</a> and log on the go — the website works great on mobile too.</p></details>
+        <details class="lp-faq-item"><summary>Is there a mobile app?</summary><p>Yes, there's a native Android app. <a href="/downloads/foodlog-1.8.1.apk" download>Download the APK</a> and log on the go — the website works great on mobile too.</p></details>
       </div>
     </section>
 
@@ -310,7 +310,7 @@
       <p>Scan your next meal and see your nutrition come into focus — clear, private, and built for African food.</p>
       <div class="lp-final-actions">
         <button class="button button-primary lp-cta" data-enter-app>Open my log</button>
-        <a class="lp-cta-ghost light" href="/downloads/foodlog-1.8.0.apk" download>Get the Android app <span>↓</span></a>
+        <a class="lp-cta-ghost light" href="/downloads/foodlog-1.8.1.apk" download>Get the Android app <span>↓</span></a>
       </div>
     </section>
 
@@ -340,7 +340,7 @@
           <div class="lp-footer-col">
             <h4>Get the app</h4>
             <a href="/ios">iPhone App &amp; iOS (.ipa)</a>
-            <a href="/downloads/foodlog-1.8.0.apk" download>Android APK (v1.8.0)</a>
+            <a href="/downloads/foodlog-1.8.1.apk" download>Android APK (v1.8.1)</a>
             <a href="/downloads/foodlog.aab" download>Google Play Bundle (.aab)</a>
             <button data-enter-app>Open on web</button>
             <a href="#faq">FAQ</a>
@@ -557,6 +557,7 @@
         </div>
       </header>
 
+      <div id="diarySyncStatus" role="status" hidden><span id="diarySyncMessage"></span> <button type="button" id="diaryReconnect" hidden>Sign in to sync</button></div>
       <section class="view active" id="todayView">
         <div class="page-heading">
           <div>
@@ -1326,7 +1327,9 @@
   </script>
 
   <script src="foods-data.js?v=3"></script>
-  <script src="app-v2.js?v=34"></script>
+  <script src="/label-nutrients.js?v=1"></script>
+  <script src="/diary-sync.js?v=1"></script>
+  <script src="app-v2.js?v=35"></script>
 
   <!-- Homepage floating FDA labels (generated from the shared food database) -->
   <script>
@@ -1356,47 +1359,11 @@
       function clearSession() { localStorage.removeItem(SESSION_KEY); }
       function $(id) { return document.getElementById(id); }
 
-      // Debounced server sync — hooked into app-v2.js saveState
-      var syncTimeout = null;
-      var saveSequence = 0;
-      window._foodlogSyncState = function(state) {
-        var session = getSession();
-        if (!session || !session.token) return;
-        var sequence = ++saveSequence;
-        window._foodlogSyncPending = true;
-        clearTimeout(syncTimeout);
-        async function send() {
-          if(sequence !== saveSequence || getSession()?.token !== session.token)return;
-          try {
-            // A scan can appear on several food items. Send bounded patches
-            // so a photo-heavy desktop journal can still acknowledge its edits.
-            var patch = Object.assign({}, state, {entries:{}});
-            var size = JSON.stringify(patch).length;
-            async function sendPart() {
-              var res = await fetch('/api/sync', {
-                method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},
-                body:JSON.stringify({state:patch,ackOnly:true})
-              });
-              if(!res.ok)throw Error('Sync failed');
-            }
-            for(const [date,day] of Object.entries(state.entries || {})){
-              for(const item of day.items?.length ? day.items : [null]){
-                if(sequence!==saveSequence || getSession()?.token!==session.token)return;
-                var bytes=item?JSON.stringify(item).length+128:128;
-                if(size && size+bytes>1048576){await sendPart();patch={entries:{}};size=0;}
-                var target=patch.entries[date] ||= Object.assign({},day,{items:[]});
-                if(item)target.items.push(item);
-                size+=bytes;
-              }
-            }
-            await sendPart();
-            if(sequence===saveSequence)window._foodlogSyncPending=false;
-          }catch{
-            if(sequence===saveSequence)syncTimeout=setTimeout(send,30000);
-          }
-        }
-        syncTimeout=setTimeout(send,2000);
-      };
+      $('diaryReconnect').addEventListener('click', function(){
+        openAuth('login');
+        var session=getSession();
+        if(session?.user?.email)$('authEmail').value=session.user.email;
+      });
 
       // ---------- Country flag (ipapi.co -> flagcdn.com, matches afrosoftware/dj24) ----------
       (function detectRegion() {
@@ -1492,10 +1459,8 @@
             return;
           }
         } catch (e) {}
-        fetch('/api/sync', { headers: { 'Authorization': 'Bearer ' + data.token } })
-          .then(function(r){ return r.json(); })
-          .then(function(sync){ if (sync && sync.state) localStorage.setItem('foodlog_xyz_v2_' + data.user.id, JSON.stringify(sync.state)); window.location.href = '/app'; })
-          .catch(function(){ window.location.href = '/app'; });
+        // The diary restores this account's pending changes before fetching its server copy.
+        window.FoodLogSync.finishWrites().finally(function(){ window.location.href='/app'; });
       }
 
       $('authForm').addEventListener('submit', function(e) {
