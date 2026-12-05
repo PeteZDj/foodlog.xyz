@@ -54,6 +54,7 @@ export interface FoodItem {
   source?: string; // e.g. "AI photo scan", "Described", "Manual"
   note?: string;
   loggedAt?: string; // ISO time
+  planned?: boolean; // scheduled in the web diary before the meal was logged
 }
 
 export interface DayEntry {

@@ -96,6 +96,7 @@ interface Ctx {
   getDay: (key: string) => DayEntry;
   totalsFor: (key: string) => DayTotals;
   loggedDayKeys: () => string[];
+  foodyLog: { id: number; meal: MealName; first: boolean } | null;
 
   logFood: (key: string, food: Food, meal: MealName, servings: number) => void;
   addItem: (key: string, item: FoodItem) => void;
@@ -121,6 +122,8 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [state, setState] = useState<FoodlogState>(() => emptyState());
   const [syncing, setSyncing] = useState(false);
+  const [foodyLog, setFoodyLog] = useState<Ctx['foodyLog']>(null);
+  const foodySequence = useRef(0);
 
   const stateRef = useRef(state);
   const authRef = useRef<Auth | null>(null);
@@ -183,6 +186,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
     if(retryUpload && authRef.current?.token===session.token)scheduleServerPush();
   },[scheduleServerPush]);
   const clearAuth = useCallback(async () => {
+    setFoodyLog(null);
     cancelTimer();dirty.current=false;changes.current++;authRef.current=null;setAuth(null);setSyncing(false);setSyncStatus('Waiting for account');
     showState(emptyState());await AsyncStorage.removeItem(AUTH_KEY);
   },[]);
@@ -236,6 +240,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
     const session:Auth={token:result.token,user:result.user};
     const same=!!authRef.current && owner(authRef.current)===owner(session);
     const previous=same?stateRef.current:null;
+    if (!same) setFoodyLog(null);
     authRef.current=session;setAuth(session);cancelTimer();dirty.current=false;changes.current++;
 
     await AsyncStorage.setItem(AUTH_KEY,JSON.stringify(session));
@@ -298,7 +303,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
   const loggedDayKeys = useCallback(
     () =>
       Object.keys(state.entries)
-        .filter((k) => (state.entries[k]?.items?.length ?? 0) > 0 && k <= todayKey())
+        .filter((k) => state.entries[k]?.items?.some(item => !item.planned) && k <= todayKey())
         .sort((a, b) => (a < b ? 1 : -1)),
     [state.entries],
   );
@@ -316,7 +321,11 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (key: string, item: FoodItem) => {
+      const first = !stateRef.current.entries[key]?.items?.some(entry => !entry.planned);
       mutateDay(key, (d) => ({ ...d, items: [...d.items, item] }));
+      if (key === todayKey() && !item.planned) {
+        setFoodyLog({ id: ++foodySequence.current, meal: item.meal, first });
+      }
       recordPositiveMilestoneAndMaybeReview('AI Photo Scan Logged').catch(() => {});
     },
     [mutateDay],
@@ -353,6 +362,9 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
         recentFoodIds: recents,
         entries: { ...stateRef.current.entries, [key]: { water: day.water, items: [...day.items, item] } },
       });
+      if (key === todayKey()) {
+        setFoodyLog({ id: ++foodySequence.current, meal, first: !day.items.some(entry => !entry.planned) });
+      }
       recordPositiveMilestoneAndMaybeReview('Meal Logged').catch(() => {});
     },
     [persist],
@@ -429,6 +441,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
       getDay,
       totalsFor,
       loggedDayKeys,
+      foodyLog,
       logFood,
       addItem,
       updateItem,
@@ -442,7 +455,7 @@ export function FoodlogProvider({ children }: { children: React.ReactNode }) {
       addCustomFood,
       recentFoods,
     }),
-    [ready, auth, state, syncing, syncStatus, register, login, signInWithSession, logout, deleteAccount, completeOnboarding, getDay, totalsFor, loggedDayKeys, logFood, addItem, updateItem, removeItem, setWater, setGoals, setProfile, addWeight, addExercise, addCustomFood, recentFoods],
+    [ready, auth, state, syncing, syncStatus, register, login, signInWithSession, logout, deleteAccount, completeOnboarding, getDay, totalsFor, loggedDayKeys, foodyLog, logFood, addItem, updateItem, removeItem, setWater, setGoals, setProfile, addWeight, addExercise, addCustomFood, recentFoods],
   );
 
   return <FoodlogContext.Provider value={value}>{children}</FoodlogContext.Provider>;

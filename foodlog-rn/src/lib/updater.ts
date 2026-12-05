@@ -17,7 +17,7 @@ export interface UpdateInfo {
   notes?: string;
   mandatory?: boolean;
   sizeMB?: number;
-  sha256?: string;
+  sha256: string;
 }
 
 /** Installed Android versionCode (integer). 0 if unknown / non-Android. */
@@ -29,7 +29,16 @@ export function getInstalledVersionCode(): number {
 
 /** Installed versionName, e.g. "1.8.1". */
 export function getInstalledVersionName(): string {
-  return Application.nativeApplicationVersion || '1.8.1';
+  return Application.nativeApplicationVersion || Constants.expoConfig?.version || '';
+}
+
+function verifiedRelease(info: unknown): info is UpdateInfo {
+  if (!info || typeof info !== 'object') return false;
+  const release = info as Partial<UpdateInfo>;
+  return Number.isSafeInteger(release.versionCode) && (release.versionCode ?? 0) > 0 &&
+    typeof release.versionName === 'string' && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(release.versionName) &&
+    release.apkUrl === `https://foodlog.xyz/downloads/foodlog-${release.versionName}.apk` &&
+    typeof release.sha256 === 'string' && /^[0-9a-f]{64}$/.test(release.sha256);
 }
 
 /** Fetch the latest published build info for this app, or null on any failure. */
@@ -43,8 +52,7 @@ export async function fetchLatest(): Promise<UpdateInfo | null> {
     const text = await res.text();
     const json = JSON.parse(text);
     const info = json?.apps?.[UPDATE_SLUG] ?? json?.[UPDATE_SLUG] ?? null;
-    if (!info || typeof info.versionCode !== 'number' || !info.apkUrl) return null;
-    return info as UpdateInfo;
+    return verifiedRelease(info) ? info : null;
   } catch {
     return null;
   }
@@ -61,7 +69,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 }
 
 export async function downloadAndInstall(info: UpdateInfo): Promise<void> {
-  if (!usesWebsiteUpdates || !info.sha256 || !Number.isInteger(info.versionCode) || info.versionCode <= getInstalledVersionCode()) {
+  if (!usesWebsiteUpdates || !verifiedRelease(info) || info.versionCode <= getInstalledVersionCode()) {
     throw new Error('A verified newer website release is required. Check for updates again.');
   }
   await NativeModules.FoodlogUpdater.install(info.apkUrl, info.versionCode, info.sha256);

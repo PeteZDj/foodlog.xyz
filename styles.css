@@ -1804,3 +1804,172 @@ body .modal-backdrop.open {
 @media (display-mode: standalone) {
   body { overscroll-behavior-y: none; }
 }
+.foody-card[hidden] { display: none; }
+.foody-card {
+  display: grid;
+  grid-template-columns: auto minmax(13rem, 1fr) auto;
+  gap: .9rem 1.15rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: .9rem 1.15rem;
+  color: #163f2d;
+  background: linear-gradient(112deg, #e4f7dd, #f6fbeb 67%, #f0f9e2);
+  border: 1px solid #bfd9b3;
+  border-radius: 18px;
+}
+.foody-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d1edc3;
+}
+.foody-portrait img { display: block; width: 100%; height: auto; }
+.foody-message h2 { margin: 0 0 .25rem; color: #194e32; font-size: 1.24rem; letter-spacing: -.025em; }
+.foody-message p { margin: 0; color: #355b42; font-size: .85rem; }
+.foody-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.foody-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
+.foody-days { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.foody-days li { display: grid; justify-items: center; gap: .2rem; font-size: .65rem; font-weight: 650; }
+.foody-days i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #bed6b3;
+  border-radius: 50%;
+  background: #fffefa;
+  color: #355b42;
+  font-style: normal;
+}
+.foody-days i.checked { border-color: #276640; background: #276640; color: white; }
+.foody-days [aria-current="date"] i { outline: 1px solid #276640; outline-offset: 2px; }
+.foody-log {
+  min-height: 40px;
+  padding: .5rem .8rem;
+  border: 1px solid #1e6440;
+  border-radius: 10px;
+  color: white;
+  background: #246e46;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.foody-log:hover { background: #195335; }
+.foody-log:focus-visible { outline: 2px solid #174a32; outline-offset: 3px; }
+.foody-spark { position: absolute; color: #377630; opacity: 0; pointer-events: none; }
+.foody-spark-left { top: 12px; left: 2px; }
+.foody-spark-right { right: 0; bottom: 22px; animation-delay: .1s; }
+.foody-bites { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .58rem; }
+.foody-bite {
+  display: inline-flex; align-items: center; gap: .22rem;
+  padding: .22rem .42rem; border-radius: 6px; color: #404d45;
+  background: #ffffffb0; border: 1px solid #d6dfd5; font-size: .66rem;
+}
+.foody-bite[data-filled="true"] { color: #185838; background: #d8f2c6; border-color: #9bc591; font-weight: 700; }
+.diary-meal-icon { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+.diary-icon-ink { fill: currentColor; opacity: .15; stroke: none; }
+.foody-bite .diary-meal-icon { width: 15px; height: 15px; }
+.foody-reminder-option { padding: .38rem .1rem; border: 0; background: transparent; color: #235d3c; font: inherit; font-size: .72rem; text-decoration: underline; cursor: pointer; }
+.foody-card { background: #f6f8f4; border-color: #d7dfd4; }
+.foody-card .foody-portrait { background: #e1edda; }
+#todayView:is([data-meals="1"],[data-meals="2"],[data-meals="3"],[data-meals="4"]) .foody-card {
+  background: linear-gradient(115deg, #e4f7dd, #f6fbeb 67%, #eef8e0); border-color: #bad5af;
+}
+#todayView[data-meals="4"] .foody-card {
+  background: linear-gradient(115deg, #d1efbc, #ecf7cc 53%, #fff0c5); border-color: #a3c488;
+}
+.foody-nudge[hidden] { display: none; }
+.foody-nudge {
+  position: fixed; z-index: 150; bottom: 26px; right: 24px; display: flex; align-items: center;
+  width: min(360px, calc(100vw - 32px)); gap: 10px; padding: 14px;
+  background: #f3fbe7; color: #194e32; border: 1px solid #a9c998; border-radius: 14px;
+  box-shadow: 0 10px 32px #173b2833;
+}
+.foody-nudge p { margin: 4px 0 8px; font-size: .82rem; line-height: 1.35; }
+.foody-nudge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.foody-nudge-actions .foody-log { min-height: 34px; }
+[data-meal-group], [data-jump-meal], [data-meal-color] {
+  --meal-ink: #205b36; --meal-bg: #e9f8d9; --meal-edge: #a2d28c; --meal-strong: #2f864b;
+}
+:is([data-meal-group], [data-jump-meal])[data-filled="true"] .diary-meal-icon { color: var(--meal-ink); }
+:is([data-meal-group], [data-jump-meal])[data-filled="false"] .diary-meal-icon { color: #777f7a; }
+[data-meal-group="Lunch"], [data-jump-meal="Lunch"], [data-meal-color="Lunch"] { --meal-ink: #155e46; --meal-bg: #dcf8e8; --meal-edge: #87cbae; --meal-strong: #16845d; }
+[data-meal-group="Dinner"], [data-jump-meal="Dinner"], [data-meal-color="Dinner"] { --meal-ink: #4a397d; --meal-bg: #ede8ff; --meal-edge: #c3b5ec; --meal-strong: #7557bc; }
+[data-meal-group="Snacks"], [data-jump-meal="Snacks"], [data-meal-color="Snacks"] { --meal-ink: #7a481f; --meal-bg: #fff0d5; --meal-edge: #e9c894; --meal-strong: #a56228; }
+.sidebar-meal[data-filled="true"] { background: var(--meal-bg); border-radius: 10px; color: var(--meal-ink); }
+.sidebar-meal[data-filled="true"] .sidebar-meal-ic { background: var(--meal-edge); color: var(--meal-ink); }
+.sidebar-meal[data-filled="true"] .sidebar-meal-copy :is(strong,span), .sidebar-meal[data-filled="true"] .sidebar-meal-add { color: var(--meal-ink); }
+.meal-group[data-filled="false"] .meal-glyph { background: #f3f4f2; border-color: #dedfdd; }
+.meal-group[data-filled="true"] { border-color: var(--meal-edge); box-shadow: inset 3px 0 var(--meal-strong); }
+.meal-group[data-filled="true"] .meal-group-header { background: linear-gradient(96deg, var(--meal-bg), #fff 98%); border-color: var(--meal-edge); }
+.meal-group[data-filled="true"] .meal-glyph { background: var(--meal-edge); border-color: var(--meal-edge); }
+.meal-group[data-filled="true"] :is(.meal-title h3,.meal-total strong,.add-meal-button) { color: var(--meal-ink); }
+.meal-group[data-filled="true"] .food-row { background: color-mix(in srgb, var(--meal-bg) 19%, white); }
+.meal-group[data-filled="true"] .meal-nf-toggle { background: color-mix(in srgb, var(--meal-bg) 50%, white); }
+#dayMealsBreakdown [data-filled="true"], #energyByMeal [data-filled="true"] { background: var(--meal-bg); border-color: var(--meal-edge); color: var(--meal-ink); }
+#dayMealsBreakdown [data-filled="true"] .dmb-ic { background: var(--meal-edge); color: var(--meal-ink); border-color: var(--meal-edge); }
+#dayMealsBreakdown [data-filled="true"] .dmb-bar i { background: var(--meal-strong); }
+#energyByMeal [data-filled="true"] { border-radius: 6px; padding-inline: 5px; }
+#todayView:not([data-meals="0"]) .calorie-card { background: linear-gradient(150deg, #edf8e2, white 70%); border-color: #b9d6ac; }
+#todayView:not([data-meals="0"]) .calorie-ring { background: conic-gradient(#328651 var(--progress), #dce8dc 0); }
+#todayView:not([data-meals="0"]) #proteinBar { background: #328651; }
+#todayView:not([data-meals="0"]) #carbsBar { background: #268a89; }
+#todayView:not([data-meals="0"]) #fatBar { background: #9c622c; }
+#todayView:not([data-meals="0"]) #fiberBar { background: #7253a5; }
+#todayView:is([data-meals="3"],[data-meals="4"]) .macro-card { background: linear-gradient(135deg, #eaf7e5, white 72%); border-color: #b9d6ac; }
+#todayView[data-meals="4"] .score-card { background: linear-gradient(145deg, #fff3d6, white 84%); border-color: #dec48e; }
+#todayView[data-meals="4"] #scoreBar { background: linear-gradient(90deg, #cc8c3d, #4a9759); }
+.water-section[data-filled="true"] { background: linear-gradient(100deg, #e7f8fc, #fff 75%); border-color: #b4dce7; }
+.water-section[data-filled="true"] .water-cup.filled { background: #5bbccc; border-color: #217b8c; }
+@media (max-width: 530px) {
+  .foody-nudge { bottom: 76px; right: 16px; }
+  .foody-bite span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .foody-card[data-motion="greeting"] img { animation: foody-wave .72s ease; }
+  .foody-card[data-motion="meal"] img { animation: foody-hop .45s ease; }
+  .foody-card[data-motion="streak"] img { animation: foody-hop .82s cubic-bezier(.2, .6, .35, 1); }
+  .foody-card[data-motion="streak"] .foody-spark { animation: foody-sparkle .8s ease; }
+  .foody-card[data-motion="streak"] .foody-days [aria-current="date"] i { animation: foody-hop .5s ease; }
+  .foody-card[data-motion="full"] img { animation: foody-full .95s ease; }
+  .foody-card[data-motion="full"] .foody-spark { animation: foody-sparkle .88s ease; }
+  .foody-card[data-motion="full"] .foody-bite { animation: foody-bite-fill .55s ease both; }
+  .foody-bite:nth-child(2) { animation-delay: 45ms !important; }
+  .foody-bite:nth-child(3) { animation-delay: 90ms !important; }
+  .foody-bite:nth-child(4) { animation-delay: 135ms !important; }
+  .foody-nudge:not([hidden]) { animation: foody-slide .35s ease both; }
+  .foody-nudge:not([hidden]) img { animation: foody-tantrum .62s ease .3s; }
+  .foody-new-meal.sidebar-meal { animation: foody-sidebar-fill .55s ease; }
+  .foody-new-meal .diary-icon-ink { animation: foody-icon-fill .5s ease; transform-origin: center; }
+  .foody-new-meal .meal-group-header { animation: foody-meal-wash .62s ease; }
+  .foody-nourished .calorie-card { animation: foody-energy-glow .78s ease; }
+  .foody-water-fill { animation: foody-water-rise .52s ease; transform-origin: bottom; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #todayView :is(.progress-track i,.score-scale i,.dmb-bar i,.day-meals-breakdown li) { transition: none; }
+}
+@keyframes foody-wave { 30% { transform: rotate(-12deg); } 65% { transform: rotate(9deg); } }
+@keyframes foody-hop { 33% { transform: translateY(-9px) scale(1.12); } 63% { transform: translateY(2px) scale(1.02, .92); } }
+@keyframes foody-sparkle { 38% { opacity: 1; transform: translateY(-7px) scale(1.32); } 90% { opacity: 0; transform: translateY(-13px); } }
+@keyframes foody-full { 22% { transform: rotate(-6deg) scale(.91, 1.08); } 51% { transform: scale(1.18, 1.09); } 74% { transform: rotate(6deg) scale(1.04); } }
+@keyframes foody-bite-fill { from { transform: translateY(4px) scale(.82); opacity: .45; } 65% { transform: scale(1.1); } }
+@keyframes foody-slide { from { opacity: 0; transform: translateY(16px); } }
+@keyframes foody-tantrum { 20%,60% { transform: translateX(-4px) rotate(-7deg); } 40%,80% { transform: translateX(4px) rotate(7deg); } }
+@keyframes foody-sidebar-fill { from { box-shadow: inset 0 0 var(--meal-edge); } to { box-shadow: inset 235px 0 transparent; } }
+@keyframes foody-icon-fill { from { transform: scale(.1); opacity: 0; } to { transform: scale(1); opacity: .15; } }
+@keyframes foody-meal-wash { from { box-shadow: inset 0 0 var(--meal-edge); } 65% { box-shadow: inset 540px 0 color-mix(in srgb, var(--meal-edge) 25%, transparent); } }
+@keyframes foody-energy-glow { 50% { box-shadow: 0 0 0 4px #91c17555; } }
+@keyframes foody-water-rise { from { transform: scaleY(.12); } 70% { transform: scaleY(1.14); } }
+@media (max-width: 1060px) {
+  .foody-card { grid-template-columns: auto 1fr; }
+  .foody-actions { grid-column: 2; }
+}
+@media (max-width: 530px) {
+  .foody-card { padding: .72rem; gap: .72rem; }
+  .foody-portrait { width: 58px; }
+  .foody-actions { grid-column: 1 / -1; justify-content: space-between; }
+}

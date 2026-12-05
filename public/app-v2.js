@@ -179,6 +179,7 @@
     $("#appShell").classList.remove("app-hidden");
     if (pushUrl && location.pathname !== "/app") history.pushState({ app: true }, "", "/app");
     window.scrollTo(0, 0);
+    if (restored) greetFoody();
   }
   function showLanding(event, pushUrl = true) {
     event?.preventDefault?.();
@@ -234,8 +235,10 @@
     $("#scoreMessage").textContent = score >= 90 ? "Excellent balance. You are close to every major target." : score >= 75 ? "Strong day. Your meals are varied and tracking well." : score >= 50 ? "A solid start. A balanced next meal will close the gaps." : totals.calories ? "Keep logging. Your daily picture is still taking shape." : "Log your first meal to calculate a daily score.";
     $("#completionBadge").textContent = totals.calories > goals.calories * 1.1 ? "Over target" : progress >= .75 ? "On track" : "In progress";
     $("#energyByMeal").innerHTML = MEALS.map(meal => {
-      const kcal = nutritionOf(items.filter(it=>it.meal===meal)).calories;
-      return `<button type="button" data-diary-detail="${meal}"><span>${meal}</span><strong>${formatNumber(kcal)} kcal</strong></button>`;
+      const mealItems = items.filter(it=>it.meal===meal);
+      const kcal = nutritionOf(mealItems).calories;
+      const filled = selectedDate <= todayIso() && mealItems.some(item => !item.planned);
+      return `<button type="button" data-diary-detail="${meal}" data-meal-color="${meal}" data-filled="${filled}"><span>${meal}</span><strong>${formatNumber(kcal)} kcal</strong></button>`;
     }).join("");
     $("#mealCount").textContent = items.length;
     $("#mealCalories").textContent = formatNumber(totals.calories);
@@ -295,20 +298,20 @@
   function renderDayBreakdown(items, dayTotals) {
     const el = $("#dayMealsBreakdown"); if (!el) return;
     const dayCal = (dayTotals || nutritionOf(items)).calories || 0;
-    const mealsWith = MEALS.filter(meal => items.some(item => item.meal === meal));
+    const logged = selectedDate <= todayIso() ? loggedMeals(selectedDate) : new Set();
     const rows = MEALS.map(meal => {
       const mealItems = items.filter(item => item.meal === meal);
       if (!mealItems.length) return "";
       const t = nutritionOf(mealItems);
       const share = dayCal ? Math.round(t.calories / dayCal * 100) : 0;
-      return `<li class="hover-info" data-tip="${meal}: ${formatNumber(t.calories)} kcal · P ${round(t.protein, 1)}g · C ${round(t.carbs, 1)}g · F ${round(t.fat, 1)}g · ${round(t.sodium)}mg sodium · ${round(t.sugars, 1)}g sugars">
-        <span class="dmb-ic meal-glyph-${meal.toLowerCase()}">${MEAL_META[meal].icon}</span>
+      return `<li class="hover-info" data-meal-color="${meal}" data-filled="${logged.has(meal)}" data-tip="${meal}: ${formatNumber(t.calories)} kcal · P ${round(t.protein, 1)}g · C ${round(t.carbs, 1)}g · F ${round(t.fat, 1)}g · ${round(t.sodium)}mg sodium · ${round(t.sugars, 1)}g sugars">
+        <span class="dmb-ic meal-glyph-${meal.toLowerCase()}">${diaryMealIcon(meal, logged.has(meal))}</span>
         <span class="dmb-copy"><strong>${meal}</strong><span>${mealItems.length} item${mealItems.length === 1 ? "" : "s"} · ${share}% of day's kcal</span></span>
         <span class="dmb-bar" aria-hidden="true"><i style="width:${Math.max(4, share)}%"></i></span>
         <strong class="dmb-kcal">${formatNumber(t.calories)}<em>kcal</em></strong>
       </li>`;
     }).join("");
-    el.innerHTML = `<div class="dmb-head"><strong>${mealsWith.length}</strong> of ${MEALS.length} meals logged${mealsWith.length ? "" : " yet"}</div>` +
+    el.innerHTML = `<div class="dmb-head"><strong>${logged.size}</strong> of ${MEALS.length} meals logged${logged.size ? "" : " yet"}</div>` +
       (rows ? `<ul>${rows}</ul>` : `<p class="dmb-empty">No meals logged for this day yet. Use <b>Log food</b>, <b>Describe</b>, or <b>Scan food</b> to start.</p>`);
   }
 
@@ -428,8 +431,9 @@
       const mealItems = items.filter(item => item.meal === meal);
       const kcal = Math.round(nutritionOf(mealItems).calories);
       const count = mealItems.length;
-      return `<button class="sidebar-meal ${count ? "" : "is-empty"}" data-jump-meal="${meal}" type="button">
-        <span class="sidebar-meal-ic meal-glyph-${meal.toLowerCase()}">${MEAL_META[meal].icon}</span>
+      const filled = selectedDate <= todayIso() && mealItems.some(item => !item.planned);
+      return `<button class="sidebar-meal ${count ? "" : "is-empty"}" data-jump-meal="${meal}" data-filled="${filled}" type="button">
+        <span class="sidebar-meal-ic meal-glyph-${meal.toLowerCase()}">${diaryMealIcon(meal, filled)}</span>
         <span class="sidebar-meal-copy"><strong>${meal}</strong><span>${count ? `${count} item${count === 1 ? "" : "s"} · ${formatNumber(kcal)} kcal` : "Nothing yet"}</span></span>
         <span class="sidebar-meal-add" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
       </button>`;
@@ -455,9 +459,20 @@
     return `${labels[key]} You are at ${Math.round(value / goal * 100)}% of today's target.`;
   }
 
+  const diaryMealArt = {
+    Breakfast: '<path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 3v2M4 8l2 2m14-2-2 2M3 21h18"/>',
+    Lunch: '<path d="M5 11.5h14a1 1 0 0 1 1 1 8 8 0 0 1-16 0 1 1 0 0 1 1-1ZM9 21h6M8 8q-2-2 0-4m4 4q-2-2 0-5m4 5q-2-2 0-4"/>',
+    Dinner: '<path d="M6 18a7.5 7.5 0 1 0 9.6-10A6 6 0 0 1 6 18Zm3-13v4m-2-2h4m7-4v4m-2-2h4"/>',
+    Snacks: '<path d="M12 8c-4-4-10-.4-8 6 1.4 4.5 4 7.5 8 5.5 4 2 6.6-1 8-5.5 2-6.4-4-10-8-6Zm0 0q0-5 5-5"/>'
+  };
+  function diaryMealIcon(meal, filled) {
+    return `<svg viewBox="0 0 24 24" aria-hidden="true" class="diary-meal-icon">${filled ? '<circle class="diary-icon-ink" cx="12" cy="12" r="10"/>' : ''}${diaryMealArt[meal]}</svg>`;
+  }
+
   function renderMeals() {
     $("#mealGroups").innerHTML = MEALS.map(meal => {
       const mealItems = currentItems().filter(item => item.meal === meal);
+      const filled = selectedDate <= todayIso() && mealItems.some(item => !item.planned);
       const totals = nutritionOf(mealItems);
       const rows = mealItems.length ? mealItems.map(item => {
         const normalized = normalizeFood(item);
@@ -484,9 +499,9 @@
           <div class="meal-nf" data-meal-nf-panel="${meal}"${isOpen ? "" : " hidden"}>${FDA(nutritionOf(mealItems), { title: "Nutrition Facts", sizeLabel: "Meal total", servingSize: `${meal} · ${mealItems.length} item${mealItems.length === 1 ? "" : "s"}`, variant: "compact", estimated: true })}</div>
         </div>` : "";
       const mealTip = mealItems.length ? `${meal} total — ${formatNumber(totals.calories)} kcal · P ${round(totals.protein, 1)}g · C ${round(totals.carbs, 1)}g · F ${round(totals.fat, 1)}g · ${round(totals.sodium)}mg sodium · ${round(totals.sugars, 1)}g sugars` : `No ${meal.toLowerCase()} logged yet — click + to add.`;
-      return `<article class="meal-group" data-meal-group="${meal}">
+      return `<article class="meal-group" data-meal-group="${meal}" data-filled="${filled}">
         <div class="meal-group-header hover-info" data-tip="${mealTip}">
-          <div class="meal-title"><span class="meal-glyph meal-glyph-${meal.toLowerCase()}">${MEAL_META[meal].icon}</span><div><h3>${meal}</h3><span>${MEAL_META[meal].time} · ${mealItems.length} item${mealItems.length === 1 ? "" : "s"}</span></div></div>
+          <div class="meal-title"><span class="meal-glyph meal-glyph-${meal.toLowerCase()}">${diaryMealIcon(meal, filled)}</span><div><h3>${meal}</h3><span>${MEAL_META[meal].time} · ${mealItems.length} item${mealItems.length === 1 ? "" : "s"}</span></div></div>
           <div class="meal-total"><strong>${formatNumber(totals.calories)}</strong><span>kcal</span></div>
           <button class="add-meal-button" data-add-meal="${meal}" aria-label="Add to ${meal}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>${rows}${mealLabel}</article>`;
@@ -502,28 +517,143 @@
     }));
   }
 
-  function renderWater() {
+  function renderWater(animate = false) {
     const day = getDay();
     const goal = state.goals.water || 8;
     $("#waterCups").innerHTML = Array.from({ length: goal }, (_, index) => `<button class="water-cup ${index < day.water ? "filled" : ""}" data-water="${index + 1}" aria-label="Set water to ${index + 1} glasses"></button>`).join("");
+    $(".water-section").dataset.filled = String(day.water > 0);
+    if (animate) $(`[data-water="${day.water}"]`)?.classList.add("foody-water-fill");
     $("#waterTotal").textContent = day.water;
     $(".water-total span").textContent = ` / ${goal} glasses`;
-    $$("[data-water]").forEach(cup => cup.addEventListener("click", () => { day.water = day.water === Number(cup.dataset.water) ? Number(cup.dataset.water) - 1 : Number(cup.dataset.water); saveState(); renderWater(); }));
+    $$("[data-water]").forEach(cup => cup.addEventListener("click", () => { const previous = day.water; day.water = day.water === Number(cup.dataset.water) ? Number(cup.dataset.water) - 1 : Number(cup.dataset.water); saveState(); renderWater(day.water > previous); }));
   }
 
   function renderWeekDots() {
     const labels = ["M", "T", "W", "T", "F", "S", "S"];
     const now = new Date();
     const monday = new Date(now); monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    let logged = 0;
+    const today = todayIso();
     $("#weekDots").innerHTML = labels.map((label, index) => {
       const date = new Date(monday); date.setDate(monday.getDate() + index);
-      const hasLog = Boolean(state.entries[iso(date)]?.items?.length); if (hasLog) logged++;
+      const key = iso(date), hasLog = key <= today && hasMealLog(key);
       return `<span class="day-dot ${hasLog ? "logged" : ""}"><i>${hasLog ? "✓" : date.getDate()}</i>${label}</span>`;
     }).join("");
-    $("#streakCount").textContent = `${Math.max(logged, calculateStreak())} day streak`;
+    const streak = calculateStreak();
+    $("#streakCount").textContent = `${streak} day streak`;
+    renderFoody(today, streak);
   }
-  function calculateStreak() { let count = 0, cursor = todayIso(); while (state.entries[cursor]?.items?.length) { count++; cursor = addDays(cursor, -1); } return count; }
+  function hasMealLog(date) {
+    return Boolean(state.entries[date]?.items?.some(item => !item.planned));
+  }
+  function loggedMeals(date) {
+    return new Set((state.entries[date]?.items || []).filter(item => !item.planned).map(item => item.meal));
+  }
+  function calculateStreak() { return streakDates().size; }
+
+  function renderFoody(today, streak) {
+    const card = $("#foodyCard");
+    const meals = selectedDate <= today ? loggedMeals(selectedDate) : new Set();
+    $("#todayView").dataset.meals = String(meals.size);
+    card.hidden = selectedDate !== today;
+    if (card.hidden) return;
+    const logged = hasMealLog(today);
+    $("#foodyTitle").textContent = streak ? `${streak}-day streak` : "Check in with Foody";
+    $("#foodyMessage").textContent = meals.size === MEALS.length ? "I’m full of food data! Look how colorful your diary got."
+      : logged ? "Om nom nom. That’s good data! I’m here whenever you log again."
+      : streak ? "Feeeeed me! Log a meal to keep your streak going." : "I eat food data. Log a meal and see what happens.";
+    $("#foodyBites").innerHTML = MEALS.map(meal => `<span class="foody-bite" data-filled="${meals.has(meal)}" title="${meal}">
+      ${diaryMealIcon(meal, meals.has(meal))}<span>${meal}</span>${meals.has(meal) ? '<b aria-label="logged">✓</b>' : ''}</span>`).join("");
+    $("#foodyLog").textContent = logged ? "Log another meal" : "Log a meal";
+    $("#foodyDays").innerHTML = Array.from({ length: 7 }, (_, index) => {
+      const key = addDays(today, index - 6);
+      const date = new Date(`${key}T12:00:00`);
+      const done = hasMealLog(key);
+      const label = date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+      return `<li aria-label="${escapeHtml(label)}: ${done ? "meal logged" : "no meal logged"}"${key === today ? ' aria-current="date"' : ''}>
+        <span aria-hidden="true">${date.toLocaleDateString(undefined, { weekday: "narrow" })}</span>
+        <i class="${done ? "checked" : ""}" aria-hidden="true">${done ? "✓" : date.getDate()}</i>
+      </li>`;
+    }).join("");
+  }
+  let foodyAnimation;
+  let foodyNudgeAt = 0;
+  const foodyRemindersKey = () => `foodlog.foody.reminders.${getSession()?.user?.id || "guest"}`;
+  function foodyRemindersOn() {
+    try { return localStorage.getItem(foodyRemindersKey()) !== "muted"; }
+    catch { return true; }
+  }
+  function renderFoodyReminderControl() {
+    const on = foodyRemindersOn();
+    const button = $("#foodyReminders");
+    button.textContent = on ? "Mute Foody" : "Unmute Foody";
+    button.setAttribute("aria-pressed", String(on));
+  }
+  function setFoodyReminders(on) {
+    try { localStorage.setItem(foodyRemindersKey(), on ? "on" : "muted"); }
+    catch { return; }
+    $("#foodyNudge").hidden = true;
+    foodyNudgeAt = on ? Date.now() + 60_000 : 0;
+    renderFoodyReminderControl();
+  }
+  function checkFoodyReminder() {
+    if (!foodyRemindersOn() || !foodyNudgeAt || Date.now() < foodyNudgeAt ||
+        document.hidden || $("#appShell").classList.contains("app-hidden") ||
+        document.querySelector("dialog[open],.modal-backdrop.open")) return;
+    const meal = mealForCurrentTime(), hour = new Date().getHours();
+    if (hour < 7 || hour > 21 || loggedMeals(todayIso()).has(meal)) {
+      $("#foodyNudge").hidden = true;
+      return;
+    }
+    const nudge = $("#foodyNudge");
+    if (!nudge.hidden) return;
+    nudge.hidden = false;
+    foodyNudgeAt = Date.now() + 60 * 60_000;
+    $("#foodyNudgeMessage").textContent = "I know you’ve eaten. I need food too! Feed me your food log.";
+  }
+  function openFoodyLog() {
+    $("#foodyNudge").hidden = true;
+    foodyNudgeAt = Date.now() + 30 * 60_000;
+    if (selectedDate !== todayIso()) { selectedDate = todayIso(); renderDate(); renderDashboard(); }
+    openFoodModal(mealForCurrentTime());
+  }
+  function animateFoody(animation) {
+    const card = $("#foodyCard");
+    clearTimeout(foodyAnimation);
+    card.removeAttribute("data-motion");
+    requestAnimationFrame(() => {
+      card.dataset.motion = animation;
+      foodyAnimation = setTimeout(() => card.removeAttribute("data-motion"), 1000);
+    });
+  }
+  function greetFoody() {
+    const user = getSession()?.user?.id;
+    if ($("#foodyCard").hidden || $("#appShell").classList.contains("app-hidden")) return;
+    renderFoodyReminderControl();
+    if (!foodyNudgeAt) foodyNudgeAt = Date.now() + 4 * 60_000;
+    if (!user) return;
+    const key = `foodlog.foody.${user}`;
+    try {
+      const today = todayIso();
+      if (sessionStorage.getItem(key) === today) return;
+      sessionStorage.setItem(key, today);
+    } catch { /* The diary still works without session storage. */ }
+    animateFoody("greeting");
+  }
+  function finishFoodLog(wasLogged, meal) {
+    if (selectedDate !== todayIso() || !hasMealLog(selectedDate)) return;
+    const streak = calculateStreak();
+    $("#foodyAnnouncement").textContent = wasLogged ? "" : `Foody says: ${streak}-day streak!`;
+    $("#foodyNudge").hidden = true;
+    foodyNudgeAt = Date.now() + 30 * 60_000;
+    animateFoody(loggedMeals(selectedDate).size === MEALS.length ? "full" : wasLogged ? "meal" : "streak");
+    const meals = meal ? [meal] : [...loggedMeals(selectedDate)];
+    meals.forEach(name => {
+      $$(`[data-meal-group="${name}"][data-filled="true"], [data-jump-meal="${name}"][data-filled="true"]`)
+        .forEach(element => element.classList.add("foody-new-meal"));
+    });
+    $(".summary-grid").classList.remove("foody-nourished");
+    requestAnimationFrame(() => $(".summary-grid").classList.add("foody-nourished"));
+  }
 
   let foodTab = "recent";
   let myFoods = [];
@@ -629,9 +759,9 @@
   function addSelectedFood(event) {
     event.preventDefault(); if (!selectedFood) return;
     const meal = $("#portionMeal").value;
-    const planned = selectedDate > todayIso();
+    const planned = selectedDate > todayIso(), wasLogged = hasMealLog(selectedDate);
     getDay().items.push({ ...selectedFood, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, meal, servings: Number($("#servingAmount").value), photo: pendingPhoto, planned });
-    saveState(); closeModal("#portionModal"); renderDashboard(); toast(planned ? "Meal planned" : "Food logged", `${selectedFood.name} was added to ${meal.toLowerCase()}${planned ? ` on ${new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US",{month:"short",day:"numeric"})}` : ""}.`);
+    saveState(); closeModal("#portionModal"); renderDashboard(); finishFoodLog(wasLogged, meal); toast(planned ? "Meal planned" : "Food logged", `${selectedFood.name} was added to ${meal.toLowerCase()}${planned ? ` on ${new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US",{month:"short",day:"numeric"})}` : ""}.`);
   }
 
   function renderEntryLabel() {
@@ -681,7 +811,8 @@
   function copyYesterday() {
     const source = state.entries[addDays(selectedDate, -1)]; if (!source?.items?.length) return toast("Nothing to copy", "The previous day has no logged meals.");
     const copies = source.items.map(item => ({ ...item, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2,8)}`, planned: selectedDate > todayIso() }));
-    getDay().items.push(...copies); saveState(); renderDashboard(); toast("Yesterday copied", `${copies.length} items were added to this day.`);
+    const wasLogged = hasMealLog(selectedDate);
+    getDay().items.push(...copies); saveState(); renderDashboard(); finishFoodLog(wasLogged); toast("Yesterday copied", `${copies.length} items were added to this day.`);
   }
 
   function startOfWeek(dateString) {
@@ -921,8 +1052,9 @@
   // ---- Rich date-picker popover (replaces the native browser calendar) ----
   let datePopAnchor = todayIso();
   function streakDates() {
-    const set = new Set(); let cursor = todayIso();
-    while (state.entries[cursor]?.items?.length) { set.add(cursor); cursor = addDays(cursor, -1); }
+    const set = new Set(), today = todayIso();
+    let cursor = hasMealLog(today) ? today : addDays(today, -1);
+    while (hasMealLog(cursor)) { set.add(cursor); cursor = addDays(cursor, -1); }
     return set;
   }
   function renderDatePop() {
@@ -1449,12 +1581,12 @@
   function addScannedFoods() {
     const checked = $$("[data-scan-i]").filter(box => box.checked).map(box => scanItems[Number(box.dataset.scanI)]).filter(Boolean);
     if (!checked.length) return toast("Nothing selected", "Tick at least one item to add.");
-    const meal = selectedMeal, planned = selectedDate > todayIso();
+    const meal = selectedMeal, planned = selectedDate > todayIso(), wasLogged = hasMealLog(selectedDate);
     checked.forEach(item => {
       const food = normalizeFood({ id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: item.name, serving: item.serving, category: mapScanCategory(item.category), calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, fiber: item.fiber, source: "AI photo scan", scanned: true });
       getDay().items.push({ ...food, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, meal, servings: Number(item._qty || 1), photo: scanImage, ...(scanCapturedAt ? {loggedAt:scanCapturedAt} : {}), planned });
     });
-    saveState(); stopScanCamera(); closeModal("#scanModal"); renderDashboard();
+    saveState(); stopScanCamera(); closeModal("#scanModal"); renderDashboard(); finishFoodLog(wasLogged, meal);
     toast(planned ? "Meals planned" : "Foods logged", `${checked.length} scanned item${checked.length === 1 ? "" : "s"} added to ${meal.toLowerCase()}.`);
   }
 
@@ -1522,12 +1654,12 @@
   function addDescribedFoods() {
     const checked = $$("[data-describe-i]").filter(box => box.checked).map(box => describeItems[Number(box.dataset.describeI)]).filter(Boolean);
     if (!checked.length) return toast("Nothing selected", "Tick at least one item to add.");
-    const meal = selectedMeal, planned = selectedDate > todayIso();
+    const meal = selectedMeal, planned = selectedDate > todayIso(), wasLogged = hasMealLog(selectedDate);
     checked.forEach(item => {
       const food = normalizeFood({ id: `nl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: item.name, serving: item.serving, category: mapScanCategory(item.category), calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, fiber: item.fiber, emoji: item.emoji, source: "Natural language", scanned: true });
       getDay().items.push({ ...food, entryId: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, meal, servings: Number(item._qty || 1), planned });
     });
-    saveState(); closeModal("#describeModal"); renderDashboard();
+    saveState(); closeModal("#describeModal"); renderDashboard(); finishFoodLog(wasLogged, meal);
     toast(planned ? "Meals planned" : "Foods logged", `${checked.length} item${checked.length === 1 ? "" : "s"} added to ${meal.toLowerCase()}.`);
   }
 
@@ -1545,6 +1677,15 @@
     document.addEventListener("keydown",event=>{if(event.key==="Escape")closeDatePop();});
     $("#datePicker").addEventListener("change",event=>{if(event.target.value){selectedDate=event.target.value;renderDate();renderDashboard();}});
     $("#addFoodTop").addEventListener("click",()=>openFoodModal(mealForCurrentTime())); $("#globalSearch").addEventListener("click",()=>openFoodModal(mealForCurrentTime()));
+    $("#foodyLog").addEventListener("click", openFoodyLog);
+    $("#foodyNudgeLog").addEventListener("click", openFoodyLog);
+    $("#foodyReminders").addEventListener("click", () => setFoodyReminders(!foodyRemindersOn()));
+    $("#foodyMute").addEventListener("click", () => setFoodyReminders(false));
+    $("#foodySnooze").addEventListener("click", () => {
+      $("#foodyNudge").hidden = true;
+      foodyNudgeAt = Date.now() + 30 * 60_000;
+    });
+    window.setInterval(checkFoodyReminder, 20_000);
     $("#scanFoodTop")?.addEventListener("click",()=>openScanModal(mealForCurrentTime()));
     $("#scanCapture")?.addEventListener("click",captureScan); $("#scanUpload")?.addEventListener("change",event=>handleScanUpload(event.target));
     $("#scanRetake")?.addEventListener("click",retakeScan); $("#scanAddSelected")?.addEventListener("click",addScannedFoods);
@@ -1607,7 +1748,7 @@
     $("#logExerciseButton").addEventListener("click",()=>{const form=$("#exerciseForm");form.elements.date.value=todayIso();openModal("#exerciseModal");});
     $("#logWeightButton").addEventListener("click",()=>{const form=$("#weightForm");form.elements.date.value=todayIso();form.elements.weight.value=latestWeight();$("#modalWeightUnit").textContent=state.profile.weightUnit;openModal("#weightModal");});
     $("#exerciseForm").addEventListener("submit",logExercise); $("#weightForm").addEventListener("submit",logWeight);
-    $("#addWater").addEventListener("click",()=>{const day=getDay();day.water=clamp((day.water||0)+1,0,state.goals.water);saveState();renderWater();});
+    $("#addWater").addEventListener("click",()=>{const day=getDay(), previous=day.water;day.water=clamp((day.water||0)+1,0,state.goals.water);saveState();renderWater(day.water>previous);});
     $("#resetData").addEventListener("click",()=>{state=seedData();saveState();selectedDate=todayIso();renderAll();toast("Demo restored","Foodlog has been reset to the sample history.");});
     $$(".modal-close").forEach(button=>button.addEventListener("click",()=>closeModal(`#${button.closest(".modal-backdrop").id}`)));
     $$(".modal-backdrop").forEach(backdrop=>backdrop.addEventListener("click",event=>{if(event.target===backdrop)closeModal(`#${backdrop.id}`);}));
@@ -1669,6 +1810,7 @@
     restored=true;
     await pullServerState();
     renderAll();
+    greetFoody();
     const readingId=new URLSearchParams(location.search).get("reading");
     if (readingId && isAppPath() && getAuthToken()) {
       try {

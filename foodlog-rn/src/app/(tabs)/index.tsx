@@ -1,6 +1,7 @@
 import { DayNutritionLabel } from '@/components/DayNutritionLabel';
 import { DiaryDetails, Detail } from '@/components/DiaryDetails';
 import { DiaryCalendar } from '@/components/DiaryCalendar';
+import { Foody, MealMark, mealColors } from '@/components/Foody';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -10,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalorieRing, Pill, Wordmark } from '@/components/shared';
 import { FoodItem, MealName, totalsOf } from '@/data/types';
 import { useFoodlog } from '@/store';
-import { C, calorieStatus, font, MEAL_ICON, MEALS, radius } from '@/theme';
+import { C, calorieStatus, font, MEALS, radius } from '@/theme';
 import { addDays, dateKey, longDate, num, todayKey } from '@/util';
 import { Txt } from '@/ui';
 
@@ -23,6 +24,7 @@ export default function TodayScreen() {
   const [editing, setEditing] = useState<FoodItem | null>(null);
 
   const day = getDay(selected);
+  const meals = new Set(day.items.filter(item => !item.planned).map(item => item.meal));
   const totals = useMemo(() => totalsOf(day.items), [day.items]);
   const status = calorieStatus(totals.calories, goals.calories);
   const isToday = selected === todayKey();
@@ -92,8 +94,9 @@ export default function TodayScreen() {
         const entries=getDay(key).items;return entries.length?totalsOf(entries).calories:null;
       }}/>}
       <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40, gap: 10 }} showsVerticalScrollIndicator={false}>
-        <View style={{borderRadius:20,borderColor:'#B9DDCA',borderWidth:1,overflow:'hidden',backgroundColor:C.card}}>
-          <LinearGradient colors={['#E0F7E9','#FFFFFF']} style={{padding:14,gap:12}}>
+        {isToday && <Foody date={selected} meals={meals} onLog={() => openAdd(currentMeal())} />}
+        <View style={{borderRadius:20,borderColor:meals.size ? '#B9DDCA' : C.line,borderWidth:1,overflow:'hidden',backgroundColor:C.card}}>
+          <LinearGradient colors={meals.size ? ['#E0F7E9','#FFFFFF'] : ['#F4F4F2','#FFFFFF']} style={{padding:14,gap:12}}>
             <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
               <Pressable accessibilityRole="button" onPress={()=>setDetail('calories')} style={{flexGrow:1}}><Txt size={19} f={font.black}>Daily energy</Txt></Pressable>
               <Pressable accessibilityRole="button" onPress={()=>setDetail('calories')}><Pill label={status.label} bg={status.bg} fg={status.fg}/></Pressable>
@@ -120,7 +123,7 @@ export default function TodayScreen() {
         <DayNutritionLabel items={day.items} date={selected} goals={goals} onDetail={setDetail}/>
 
         {/* Water */}
-        <View style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 14 }}>
+        <View style={{ backgroundColor: day.water ? '#E7F8FC' : C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: day.water ? '#B4DCE7' : C.line, padding: 14 }}>
           <Pressable accessibilityRole="button" onPress={()=>setDetail('water')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <Txt f={font.mono} size={11} color={C.muted} style={{ letterSpacing: 1.4 }}>
               HYDRATION
@@ -160,11 +163,13 @@ export default function TodayScreen() {
         {MEALS.map((meal) => {
           const items = day.items.filter((i) => i.meal === meal);
           const mt = totalsOf(items);
+          const filled = meals.has(meal);
+          const colors = mealColors[meal];
           return (
-            <View key={meal} style={{ backgroundColor: C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: C.line, padding: 16 }}>
+            <View key={meal} style={{ backgroundColor: filled ? colors.wash : C.card, borderRadius: radius.lg, borderWidth: 1, borderColor: filled ? colors.fill : C.line, padding: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: items.length ? 12 : 4 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.bgElevated, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-                  <Ionicons name={MEAL_ICON[meal] as any} size={17} color={C.ink} />
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: filled ? colors.fill : C.bgElevated, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                  <MealMark meal={meal} filled={filled} />
                 </View>
                 <Pressable accessibilityRole="button" onPress={()=>setDetail(meal)} style={{flex:1}}>
                   <Txt f={font.bold} size={15} color={C.ink}>

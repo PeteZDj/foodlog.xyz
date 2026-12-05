@@ -2,7 +2,7 @@
   "expo": {
     "name": "Foodlog",
     "slug": "foodlog",
-    "version": "1.8.1",
+    "version": "1.9.0",
     "orientation": "portrait",
     "scheme": "foodlog",
     "userInterfaceStyle": "light",
@@ -79,7 +79,7 @@
     },
     "android": {
       "package": "xyz.foodlog.app",
-      "versionCode": 14,
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0D10"
@@ -136,6 +136,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-notifications",
       [
         "expo-image-picker",
         {

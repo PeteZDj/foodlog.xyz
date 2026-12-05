@@ -34,6 +34,8 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def foodlogKeystore = System.getenv('FOODLOG_ANDROID_KEYSTORE_PATH')
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -45,8 +47,8 @@ android {
         applicationId 'xyz.foodlog.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 14
-        versionName "1.8.1"
+        versionCode 15
+        versionName "1.9.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -62,11 +64,13 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        release {
-            storeFile file('foodlog-release.keystore')
-            storePassword 'Foodlog2026!'
-            keyAlias 'foodlog-key'
-            keyPassword 'Foodlog2026!'
+        if (foodlogKeystore) {
+            release {
+                storeFile file(foodlogKeystore)
+                storePassword System.getenv('FOODLOG_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('FOODLOG_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('FOODLOG_ANDROID_KEY_PASSWORD')
+            }
         }
     }
     buildTypes {
@@ -74,7 +78,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            if (foodlogKeystore) signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
