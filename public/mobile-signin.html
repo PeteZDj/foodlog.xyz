@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Sign in to Foodlog</title>
+  <meta name="referrer" content="strict-origin" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root { --ink: #0a0a0a; }
@@ -26,6 +27,8 @@
       border-radius: 50%; animation: spin .8s linear infinite; margin: 12px auto 0; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .foot { opacity: .4; font-size: 12px; }
+    .app-return { display: inline-block; padding: 12px 24px; border-radius: 24px;
+      background: #000; color: #fff; text-decoration: none; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -34,13 +37,15 @@
   <p>Continue with Google to sync your daily nutrition to the app.</p>
   <div class="card">
     <div id="buttonWrap"></div>
-    <div id="msg" class="msg"></div>
+    <div id="msg" class="msg" role="status"></div>
   </div>
   <p class="foot">&copy; 2026 Foodlog &middot; Daily nutrition, clearly.</p>
 
   <script>
     var CLIENT_ID = '355354020888-nmt0qlr55adgprvhaht50oamstv637qs.apps.googleusercontent.com';
     var msg = document.getElementById('msg');
+    var initialized = false;
+    var googleDeadline = Date.now() + 15000;
     function setMsg(t) { msg.textContent = t || ''; }
 
     async function onCredential(response) {
@@ -55,6 +60,7 @@
         if (!res.ok) throw new Error('auth failed');
         var d = await res.json();
         if (d.error) throw new Error(d.error);
+        if (!d.token || !d.user) throw new Error('No Foodlog session was returned.');
         var p = new URLSearchParams();
         p.set('token', d.token || '');
         p.set('id', (d.user && d.user.id) || '');
@@ -64,13 +70,13 @@
         try { p.set('user', btoa(unescape(encodeURIComponent(JSON.stringify(d.user || {}))))); } catch (e) {}
         // Hand the real Foodlog session token back to the native app (both query and hash supported).
         var redirectUrl = 'foodlog://auth?' + p.toString() + '#' + p.toString();
+        var returnLink = document.createElement('a');
+        returnLink.href = redirectUrl;
+        returnLink.className = 'app-return';
+        returnLink.textContent = 'Open Foodlog App';
+        document.getElementById('buttonWrap').replaceChildren(returnLink);
+        setMsg('Signed in. Tap Open Foodlog App if the app does not open automatically.');
         window.location.href = redirectUrl;
-
-        setTimeout(function() {
-          setMsg('Tap below if you were not automatically returned to the app.');
-          document.getElementById('buttonWrap').innerHTML =
-            '<a href="' + redirectUrl + '" style="display:inline-block;background:#000;color:#fff;padding:12px 24px;border-radius:24px;text-decoration:none;font-weight:600;font-size:15px;">Open Foodlog App</a>';
-        }, 1200);
       } catch (e) {
         setMsg('Sign-in failed. Please try again.');
         renderButton();
@@ -79,14 +85,21 @@
 
     function renderButton() {
       if (!window.google || !google.accounts || !google.accounts.id) {
+        if (Date.now() >= googleDeadline) {
+          setMsg('Google sign-in did not load. Reload this page to try again.');
+          return;
+        }
         setMsg('Loading Google\u2026');
         return setTimeout(renderButton, 400);
       }
-      google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, ux_mode: 'popup' });
+      if (!initialized) {
+        google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, use_fedcm_for_button: true });
+        initialized = true;
+      }
       document.getElementById('buttonWrap').innerHTML = '';
       google.accounts.id.renderButton(document.getElementById('buttonWrap'),
-        { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', width: 280 });
-      google.accounts.id.prompt();
+        { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', width: 280,
+          click_listener: function () { setMsg('Choose your Google account to continue.'); } });
     }
 
     window.addEventListener('load', function () { setTimeout(renderButton, 300); });
